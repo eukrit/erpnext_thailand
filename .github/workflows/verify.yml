@@ -1,0 +1,171 @@
+name: verify
+
+# No `push: main` (v7.7.0). The PR already ran verify on the merge ref, so a
+# re-run on the merge commit repeated the same work on every merge. Cloud Build
+# deploys, the nightly secrets scan and the scheduled semgrep/trivy-fs scans
+# still run on main. scripts/check-ci-status.sh gates a merge commit on its
+# merged PR's head checks. Measured cost: eukrit/cloud-computing#107.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  # A newer push to the same PR supersedes the run on the older head, so cancel
+  # it. Pushes to main, schedules and dispatches group by commit (github.sha),
+  # so they are never cancelled. (v6.17.0)
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Must match nightly-secrets-scan.yml and .github/security-tools.env
+  # (tests/security-pipeline-test.sh checks they agree). The canonical
+  # scripts/trufflehog-history-scan.sh (go-access-gateway) reads this line for
+  # the install command it prints when trufflehog is missing.
+  TRUFFLEHOG_VERSION: '3.99.2'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # ---- How much does this PR need? (v7.7.0) -------------------------
+      # scripts/ci-skip-check.py answers full / docs / skip (draft). It runs
+      # INSIDE the job, never as a workflow-level paths-ignore: a required check
+      # that never reports blocks the merge, while a job whose steps were skipped
+      # concludes `success`. A one-file checkout first, so a docs-only or draft
+      # PR does not pay for the full-history clone below. A repo that has not
+      # adopted the script yet gets `full`, which is today's behaviour.
+      - name: Check out the skip helper only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: .ci-gate
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci-skip-check.py
+            /.github/ci-docs-paths.txt
+      - name: Decide what this PR needs
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f .ci-gate/scripts/ci-skip-check.py ]; then
+            python3 .ci-gate/scripts/ci-skip-check.py --root .ci-gate
+          else
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ---- docs/data-only PR: scan its commits for secrets, nothing else ----
+      # A key pasted into data/*.json or a Markdown file is still a leak, so the
+      # docs path keeps the PR-range gitleaks scan. Blobless and sparse: only the
+      # scanner's own files are checked out, and `git log -p` fetches just the
+      # PR's blobs (which is why credentials stay persisted, as in semgrep.yml).
+      - name: Check out history for the secret scan (docs/data-only PR)
+        if: steps.gate.outputs.mode == 'docs'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: true
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /.github/
+            /.gitleaks.toml
+            /.gitleaksignore
+      - name: Scan this PR's commits for secrets (docs/data-only PR)
+        if: steps.gate.outputs.mode == 'docs'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/install-security-tool.sh gitleaks
+          bash ./scripts/gitleaks-history-scan.sh --auto-range
+
+      # ---- everything else: the full verify ----------------------------
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: steps.gate.outputs.mode == 'full'
+        with:
+          fetch-depth: 0
+      - name: Assert shell scripts are executable (git mode 100755)
+        if: steps.gate.outputs.mode == 'full'
+        run: |
+          # Runs via the runner's shell, not by invoking a tracked file, so it
+          # works even when verify.sh itself was committed 100644 from a
+          # Windows/OneDrive checkout — which would otherwise fail later with
+          # "./scripts/verify.sh: Permission denied" (exit 126). Fail clearly.
+          nonexec=$(git ls-files -s -- 'scripts/*.sh' 'tests/*.sh' \
+            | awk '$1!="100755"{printf "  %s  %s\n", $1, $4}')
+          if [ -n "$nonexec" ]; then
+            echo "::error::Shell scripts committed without the executable bit (git mode != 100755):"
+            echo "$nonexec"
+            echo "Fix:  git update-index --chmod=+x <file>   then commit the mode change."
+            echo "Cause: committed from a checkout where Git doesn't track the exec bit (Windows/OneDrive)."
+            exit 1
+          fi
+          echo "OK — all tracked scripts/*.sh and tests/*.sh are 100755."
+      # Both installed by scripts/install-security-tool.sh, which checks each
+      # tarball's sha256 against .github/security-tools.env before extracting it
+      # (v7.0.0). Bump a version there, with its hash, never here. Why gitleaks
+      # is on 8.30.1 (it reads both allowlist syntaxes; 8.18.4 silently ignored
+      # `[[allowlists]]`) is recorded in CHANGELOG.md under v6.10.2.
+      # GH_TOKEN makes the download authenticated, which GitHub does not
+      # throttle with anonymous traffic (v7.2.5; 2026-11-09 the anonymous
+      # release URLs 504'd and every verify failed here).
+      - name: Install gitleaks + trufflehog (pinned, sha256-verified)
+        if: steps.gate.outputs.mode == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/install-security-tool.sh gitleaks
+          ./scripts/install-security-tool.sh trufflehog
+          # Assert the binary on PATH is the pinned one.
+          trufflehog --version 2>&1 | grep -x "trufflehog ${TRUFFLEHOG_VERSION}"
+      # There is no setup-python step here, deliberately, and that is worth
+      # saying out loud: verify.sh --ci-mode runs the repo's pytest suites on
+      # the RUNNER's interpreter, which is whatever ubuntu-latest ships — not
+      # the one the repo's image deploys. So a suite can be green here and the
+      # service can run on a different Python minor entirely.
+      #
+      # Measured on eukrit/survey, 2026-11-23: its image moved 3.11-slim ->
+      # 3.14-slim and CI never ran a single test on 3.14. The evidence that the
+      # bump was safe had to be produced by hand, locally.
+      #
+      # This WARNS rather than pinning the interpreter, on purpose. Pinning it
+      # fleet-wide would newly fail every repo whose tests happen to pass on the
+      # runner's Python and not on its image's — which is real information, but
+      # it is a surprise delivered to ~180 repos at once rather than a decision
+      # anyone took. A repo that wants the stronger gate pins its own interpreter
+      # in scripts/verify-project.sh, which it owns.
+      - name: Interpreter parity (warn only — CI tests the runner's Python)
+        if: steps.gate.outputs.mode == 'full'
+        run: |
+          set -euo pipefail
+
+          runner="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+          echo "runner python: $runner"
+
+          mismatch=0
+          for f in Dockerfile $( [ -x ./scripts/list-deployed-dockerfiles.sh ] && ./scripts/list-deployed-dockerfiles.sh || true ); do
+            [ -f "$f" ] || continue
+            pinned="$(sed -n 's|^FROM python:\([0-9][0-9]*\.[0-9][0-9]*\).*|\1|p' "$f" | head -1)"
+            [ -n "$pinned" ] || continue
+            if [ "$pinned" = "$runner" ]; then
+              echo "OK — $f pins python $pinned, same as the runner"
+            else
+              echo "::warning file=$f::$f deploys python $pinned but these tests ran on $runner. A suite green here is not evidence about $pinned."
+              mismatch=1
+            fi
+          done
+
+          [ "$mismatch" -eq 0 ] && echo "no interpreter mismatch" || true
+
+      - name: Run verify.sh
+        if: steps.gate.outputs.mode == 'full'
+        run: ./scripts/verify.sh --ci-mode
+      - name: Run self-check (template-only, optional)
+        if: steps.gate.outputs.mode == 'full' && hashFiles('tests/verify-self-check.sh') != ''
+        run: ./tests/verify-self-check.sh

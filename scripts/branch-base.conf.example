@@ -1,0 +1,40 @@
+# branch-base.conf — per-repo additions for scripts/check-branch-base.sh
+#
+# Copy to .claude/branch-base.conf in the repo that needs it and commit it.
+# Without this file the script runs on its fleet-wide baseline alone, which is
+# a perfectly reasonable place to start — add entries when a stale base in THIS
+# repo would cause duplicated work that the baseline would not have caught.
+#
+# The EXTRA arrays are APPENDED to the baseline, never replace it. That is the
+# point: a repo gains its own conventions without silently opting out of the
+# fleet's.
+#
+# This file is sourced as bash. It is a committed file in the same repo as the
+# script that sources it, so it is no more privileged than that script — but it
+# is still executable code, so keep it to assignments.
+
+# Files whose change on main means "the way we work here moved".
+# Real example, from `vendors`:
+#
+# CONVENTION_PATHS_EXTRA=(
+#   "data_paths.py"            # the single source of path truth
+#   "vendor-template/*"        # the per-vendor scaffold every catalog copies
+#   "BUILD_LOG.md.template"
+# )
+
+# Shared code — rebuilding a helper that already moved is the same wasted work.
+# The baseline already covers scripts/_*.py and src/common/*, so name only what
+# those patterns miss:
+#
+# SHARED_CODE_PATHS_EXTRA=(
+#   "scripts/build_log_release.py"
+# )
+
+# Thresholds, if this repo's rhythm differs from the fleet default. An
+# environment variable still overrides whatever is set here.
+#
+#   QUIET_MAX=25   # silent below this many commits behind
+#   INFO_MAX=40    # 'note' up to here, 'STALE BASE' above
+#
+# Raise QUIET_MAX in a repo that runs many long-lived worktrees in parallel: a
+# guard that fires on nearly every session is one that gets muted.

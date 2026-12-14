@@ -1,0 +1,7 @@
+# Python deps for the python-language scaffold
+flask>=3.0.0
+google-cloud-secret-manager>=2.20.0
+google-cloud-firestore>=2.18.0
+google-cloud-storage>=2.18.0
+google-auth>=2.30.0
+requests>=2.32.0

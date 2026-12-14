@@ -1,0 +1,117 @@
+steps:
+  - id: install
+    name: python:3.11-slim
+    entrypoint: bash
+    args: ['-c', 'pip install --no-cache-dir -r requirements.txt']
+    waitFor: ['-']
+
+  - id: verify
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args: ['-c', './scripts/verify.sh --ci-mode']
+    waitFor: ['install']
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:${SHORT_SHA}'
+      - .
+    waitFor: ['verify']
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:${SHORT_SHA}']
+    waitFor: ['build']
+
+  # Artifact Registry retention (v7.8.0). Gives ${_AR_REPO} the fleet cleanup
+  # policy (scripts/ar-cleanup-policy.json: keep the 5 newest per package and
+  # anything tagged latest*/keep-*, delete untagged after 14 days and tagged
+  # after 30) if it has none. Idempotent and never fails the build: a repo that
+  # already has a policy is left alone. Measured 2026-12-08: 94 repositories,
+  # 1,523 GB, none cleaning. Fleet check: repo-health-audit.sh --ar-cleanup.
+  - id: ar-cleanup-policy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args: ['-c', './scripts/ensure-ar-cleanup-policy.sh --repo ${_AR_REPO} --location ${_REGION} --project ${PROJECT_ID} || true']
+    waitFor: ['push']
+
+  # Container image vulnerability scan (GitLab parity: "Container Scanning").
+  # Reports fixable HIGH and CRITICAL CVEs; blocks the deploy on fixable
+  # CRITICAL only, and only when the repo opts in via
+  # .github/security-enforce.opt-in. Same opt-in gate and the same decision
+  # script (scripts/security-gate.py) as semgrep.yml / trivy-fs.yml, so the
+  # whole stack rolls out together. Accept a CVE with a dated `exp:` entry in
+  # .trivyignore. trivy is installed by scripts/install-security-tool.sh, which
+  # checks its sha256 against .github/security-tools.env (v7.0.0): this step
+  # holds deploy rights, so it never runs an unverified binary.
+  - id: scan-image
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -e
+        ./scripts/install-security-tool.sh trivy /usr/local/bin
+        gcloud auth configure-docker ${_REGION}-docker.pkg.dev --quiet
+        IMG='${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:${SHORT_SHA}'
+        set +e
+        trivy image "$$IMG" \
+          --severity HIGH,CRITICAL \
+          --ignore-unfixed \
+          --ignorefile .trivyignore \
+          --no-progress \
+          --exit-code 0 \
+          --format json --output /tmp/trivy-image.json
+        RC=$$?
+        set -e
+        # cloud-sdk 592.0.0 (2026-11-04) has no python3 on PATH; gcloud's own
+        # bundled interpreter is always present (v7.0.5).
+        PY="$$(command -v python3 || gcloud info --format='value(basic.python_location)')"
+        "$$PY" scripts/security-gate.py trivy \
+          --report /tmp/trivy-image.json --rc "$$RC" \
+          --fail-on CRITICAL --title "Trivy image scan"
+    waitFor: ['push']
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - '--image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:${SHORT_SHA}'
+      - '--region=${_REGION}'
+      - '--service-account=claude@ai-agents-go.iam.gserviceaccount.com'
+      - '--no-allow-unauthenticated'
+      # ingress=all is NOT public: --no-allow-unauthenticated is the gate, and only
+      # claude@ (the gateway's runtime SA) holds roles/run.invoker. Internal
+      # ingress would make the service unreachable from go-access-gateway, which
+      # has no VPC egress: Cloud Run answers a 404 before IAM is even consulted.
+      # Use internal only for a service called solely by Scheduler / Pub/Sub /
+      # Tasks / Eventarc and never registered with the gateway. Rule 14.
+      - '--ingress=all'
+      # SM secret bindings — add entries as needed:
+      # - '--set-secrets=PEAK_USER_TOKEN=peak-user-token:latest'
+      # - '--set-secrets=N8N_WEBHOOK_KEY=n8n-webhook-key:latest'
+      - '--set-env-vars=GCP_PROJECT_ID=${PROJECT_ID},GCP_REGION=${_REGION}'
+    waitFor: ['scan-image']
+
+# SM secret bindings exposed at build time (use these for secrets needed during
+# the build itself — most projects bind at deploy via --set-secrets above).
+# availableSecrets:
+#   secretManager:
+#     - versionName: projects/${PROJECT_NUMBER}/secrets/peak-user-token/versions/latest
+#       env: PEAK_USER_TOKEN
+
+substitutions:
+  _REGION: asia-southeast1
+  _AR_REPO: 'erpnext_thailand-images'
+  _SERVICE: 'erpnext_thailand'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+
+timeout: 1200s

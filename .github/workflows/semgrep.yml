@@ -1,0 +1,180 @@
+name: semgrep
+
+# Static Application Security Testing (SAST). GitLab parity: GitLab's own SAST
+# analyzer runs Semgrep under the hood — this gives the same engine for free,
+# with NO GitHub Advanced Security licence required (unlike CodeQL on private
+# repos). Findings are written to the job summary on every run.
+#
+# Enforcement is opt-in, mirroring the house style (.claude/autocommit.opt-in):
+#   - create  .github/security-enforce.opt-in  -> NEW findings FAIL the check
+#   - absent                                    -> report-only (never blocks)
+# "New" means not in .github/security-baseline.json (v7.0.0). The pass/fail
+# decision, the summary and the baseline all live in scripts/security-gate.py,
+# shared with trivy-fs.yml and cloudbuild.yaml. Accept an existing finding with
+#   python3 scripts/security-gate.py semgrep --report semgrep.json #     --write-baseline .github/security-baseline.json --reason "<why>"
+# using the semgrep.json artifact this workflow uploads.
+#
+# PINNED IMAGE (v7.0.0). The container is semgrep/semgrep:<version>@sha256:<digest>,
+# never the floating tag: a scanner runs with read access to the whole repo, and
+# `latest` is whatever was pushed last. Dependabot does not update container
+# images in workflows, so bump it by hand: read the digest for a release at least
+# a week old from hub.docker.com/v2/repositories/semgrep/semgrep/tags/<version>.
+# tests/security-pipeline-test.sh fails on an image without a digest.
+#
+# RULESETS (v7.0.0): p/default, p/owasp-top-ten and p/secrets everywhere, plus a
+# language pack for each manifest the repo actually has (requirements.txt /
+# pyproject.toml -> p/python, package.json -> p/javascript, a Dockerfile ->
+# p/dockerfile). secrets are still owned by gitleaks + trufflehog; p/secrets is a
+# third opinion that costs a few seconds.
+# Tune noise per repo with a committed .semgrepignore file. A repo .semgrepignore
+# REPLACES semgrep's built-in default ignores (tests/, vendor/, node_modules/,
+# *.min.js, ...) rather than adding to them, so restate them in it.
+#
+# DIFF-AWARE ON PULL REQUESTS (v6.17.0)
+# -------------------------------------
+# On `pull_request` the scan runs with --baseline-commit <merge base>: semgrep
+# scans only the files the PR changed and reports only the findings the PR
+# INTRODUCES. The weekly schedule and workflow_dispatch scan the whole
+# repository. (Push to main did too, until v7.7.0 removed that trigger.)
+#   * Why: the full scan on every PR push was the single largest Actions cost
+#     measured in the fleet. gocorp1/leka-projects, October 2026: 7,323 of its
+#     17,432 billed minutes, 13.8 min per run, nearly all of it re-scanning files
+#     the PR did not touch. Same configs, semgrep 1.175, one of its PRs: 18 s
+#     diff-aware against 232 s for the full scan.
+#   * The check name and the opt-in gate below are unchanged. A report-only repo
+#     cannot fail on findings either way; an enforcing repo now blocks the
+#     findings a PR adds, not ones that were already on main. Those stay visible
+#     in the scheduled full scan.
+#   * semgrep checks the baseline out as a git worktree. fetch-depth 0 gives it
+#     the merge base, and blob:none keeps that cheap: HEAD and the base share
+#     almost every blob, so little beyond HEAD's own files downloads.
+#   * No merge base (not expected with fetch-depth 0): a warning, then a
+#     whole-repository scan. Never a silent skip.
+
+# No `push: main` (v7.7.0): the PR already scanned what it introduced, and the
+# Monday schedule below still scans the whole repository. See verify.yml.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: '23 3 * * 1'        # Mondays 03:23 UTC = 10:23 ICT
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read   # scripts/ci-skip-check.py lists the PR's files (v7.7.0)
+
+concurrency:
+  # A newer push to the same PR supersedes the run on the older head, so cancel
+  # it. Pushes to main, schedules and dispatches group by commit (github.sha),
+  # so they are never cancelled. (v6.17.0)
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:1.182.1@sha256:451b3d875c00dac7ed5db5293e584a07de11449a409c10b3c2d2652f429630b6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Full, blobless history on PRs (see DIFF-AWARE above); shallow otherwise.
+          # Written `!= ... && 1 || 0` because 0 is falsy in an expression, so
+          # `== 'pull_request' && 0 || 1` would always come out as 1.
+          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
+          filter: ${{ github.event_name == 'pull_request' && 'blob:none' || '' }}
+          # Credentials STAY persisted here, unlike the other checkouts: with
+          # blob:none, semgrep's --baseline-commit checkout fetches missing blobs
+          # on demand, and without the token that fetch dies ("could not read
+          # Username") and the scan exits 2. The token is this job's, read-only
+          # (permissions: contents: read).
+          persist-credentials: true
+
+      # Docs/data-only and draft PRs skip the scan (v7.7.0). Inside the job, not
+      # a paths-ignore: semgrep is a required check, and a check that never
+      # reports blocks the merge. Skipped steps leave the job `success`.
+      # Without the helper (not yet adopted) the mode is `full`.
+      - name: Decide what this PR needs
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # The semgrep image is Alpine: python3 is there, gh and bash are not.
+          PY="$(command -v python3 || command -v python || true)"
+          if [ -f scripts/ci-skip-check.py ] && [ -n "$PY" ]; then
+            "$PY" scripts/ci-skip-check.py
+          else
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Semgrep
+        if: steps.gate.outputs.mode == 'full'
+        run: |
+          set +e
+          BASELINE=""
+          PARTIAL=""
+          SCOPE="whole repository"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # This job runs in the semgrep container as root, over a workspace the
+            # runner owns, and actions/checkout marks it safe only inside a temporary
+            # HOME. Without this, git refuses the repo ("dubious ownership"), the
+            # merge base comes back empty and every PR silently falls back to a full
+            # scan -- which is what the first run of this change did.
+            git config --global --add safe.directory "$GITHUB_WORKSPACE"
+            BASE_SHA=$(git merge-base "origin/$GITHUB_BASE_REF" HEAD 2>/tmp/merge-base.err)
+            if [ -n "$BASE_SHA" ]; then
+              BASELINE="--baseline-commit $BASE_SHA"
+              PARTIAL="--partial"
+              SCOPE="introduced by this PR, baseline $BASE_SHA"
+            else
+              echo "::warning::no merge base with origin/$GITHUB_BASE_REF ($(head -c 300 /tmp/merge-base.err | tr '\n' ' ')) -- scanning the whole repository"
+            fi
+          fi
+          CONFIGS="--config p/default --config p/owasp-top-ten --config p/secrets"
+          if [ -f requirements.txt ] || [ -f pyproject.toml ]; then CONFIGS="$CONFIGS --config p/python"; fi
+          if [ -f package.json ]; then CONFIGS="$CONFIGS --config p/javascript"; fi
+          if ls Dockerfile* >/dev/null 2>&1; then CONFIGS="$CONFIGS --config p/dockerfile"; fi
+          echo "configs=$CONFIGS" >> "$GITHUB_ENV"
+          echo "scope=$SCOPE" >> "$GITHUB_ENV"
+          echo "partial=$PARTIAL" >> "$GITHUB_ENV"
+          # $CONFIGS and $BASELINE are unquoted on purpose: each is a list of
+          # arguments, and an empty one must add none. No --error: whether a
+          # finding blocks is security-gate.py's decision, against the baseline.
+          # --json-output, not `--json --output FILE --text`: that older form
+          # wrote the TEXT report into semgrep.json, so the JSON was never
+          # readable and the old summary printed "?" (v7.0.0, found in this PR).
+          semgrep scan \
+            $CONFIGS \
+            --metrics off \
+            $BASELINE \
+            --text \
+            --json-output=semgrep.json
+          echo "code=$?" >> "$GITHUB_ENV"
+
+      - name: Gate on new findings
+        if: always() && steps.gate.outputs.mode == 'full'
+        run: |
+          # The semgrep image is Alpine: POSIX sh, no bash, so no PIPESTATUS.
+          PY="$(command -v python3 || command -v python)"
+          rc=0
+          # $partial is unquoted on purpose: empty must add no argument.
+          "$PY" scripts/security-gate.py semgrep \
+            --report semgrep.json --rc "${code:-99}" \
+            --scope "${scope:-whole repository}; rulesets: ${configs:-?}" \
+            $partial > /tmp/gate.md || rc=$?
+          cat /tmp/gate.md
+          cat /tmp/gate.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      # The report is what makes a finding triageable (it was never uploaded
+      # before v7.0.0, so CI findings could only be read by re-running semgrep).
+      # It holds rule ids, paths and lines -- the same as the job log.
+      - name: Upload report
+        if: always() && steps.gate.outputs.mode == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: semgrep-report
+          path: semgrep.json
+          if-no-files-found: warn
+          retention-days: 30

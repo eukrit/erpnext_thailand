@@ -1,0 +1,265 @@
+<!doctype html>
+<!--
+  REFERENCE DOCUMENT KIT — print rules and click-to-zoom photographs.
+
+  This is the "reference pattern" scripts/export-doc-pdf.sh points to. It is a
+  working page, not documentation about one: open it in a browser to try the
+  lightbox, and run ./scripts/export-doc-pdf.sh on it to see the print rules hold.
+
+  To use it, copy the two blocks marked KIT into your own generated page — the
+  <style> rules and the lightbox markup + <script> before </body>. Everything is
+  inline on purpose: a page shared by email passcode through the gateway opens
+  ONE page, so a separate kit.css or kit.js would be one more file to grant, and
+  forgetting it fails silently.
+
+  Retheme by changing the variables in :root. The print block forces a light,
+  colour-exact page whatever the screen theme is.
+
+  Origin: built for leka-standards customer inspection reports (v1.27.0–v1.28.0),
+  where whole-card break-inside:avoid cost a real report two blank A4 pages.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Reference document kit — print rules and click-to-zoom</title>
+<style>
+  :root {
+    --ink: #1b1f24; --muted: #5b6470; --line: #d9dde3;
+    --paper: #ffffff; --tint: #f5f7fa; --accent: #2f5bd3; --warn: #b3261e;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tint); color: var(--ink);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+           padding: 24px 28px; margin-bottom: 24px; }
+  header h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.2; }
+  .meta { color: var(--muted); margin: 0; }
+  h2 { font-size: 20px; margin: 32px 0 10px; }
+  blockquote { margin: 10px 0 16px; padding: 12px 16px; background: var(--paper);
+               border-left: 4px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; }
+  table { width: 100%; border-collapse: collapse; background: var(--paper); margin: 8px 0 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); }
+  .scroll { overflow-x: auto; }
+
+  .card { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 0;
+          background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--warn);
+          border-radius: var(--radius); margin: 14px 0; overflow: hidden; }
+  .card > figure { margin: 0; background: var(--tint); }
+  .card > figure img { display: block; width: 100%; height: 100%; min-height: 200px; object-fit: cover; }
+  .card .body { padding: 16px 20px; min-width: 0; }
+  .card-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .card-head .ref { font-weight: 700; color: var(--muted); font-size: 13px; }
+  .card h3 { margin: 4px 0 10px; font-size: 18px; line-height: 1.3; }
+  .card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+  .card dt { font-weight: 700; color: var(--accent); }
+  .card dd { margin: 0; }
+  .card .action { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 0; }
+  .gallery img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px;
+                 border: 1px solid var(--line); }
+  @media (max-width: 640px) { .card { grid-template-columns: 1fr; } }
+
+  /* ===================== KIT — copy from here ===================== */
+
+  /* Click-to-zoom. Card photographs, gallery photographs and any img.zoomable
+     open full-size. Tab to a photo, Enter or Space opens, Escape or a click
+     outside closes; focus returns to the photo. The caption is the image's alt
+     text, so write alt text a reader can use. Hidden in print. */
+  .card > figure img, .gallery img, img.zoomable { cursor: zoom-in; }
+  .card > figure img:focus-visible, .gallery img:focus-visible, img.zoomable:focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 2px; }
+  .lbx { position: fixed; inset: 0; z-index: 999; background: rgba(15,18,24,0.92);
+         display: none; align-items: center; justify-content: center; padding: 24px; }
+  .lbx[open] { display: flex; }
+  .lbx img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px;
+             box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+  .lbx .cap { position: absolute; left: 24px; right: 24px; bottom: 16px; margin: 0;
+              color: #fff; text-align: center; font-size: 14px; }
+  .lbx .x { position: absolute; top: 14px; right: 18px; width: 40px; height: 40px; border: 0;
+            border-radius: 999px; background: rgba(255,255,255,0.16); color: #fff;
+            font-size: 22px; line-height: 1; cursor: pointer; }
+  .lbx .x:hover { background: rgba(255,255,255,0.28); }
+
+  /* Print — A4.
+     1. Cards: two failures pull opposite ways, so the rule is split. Measured on
+        real reports before settling on it.
+        - A card that fits on a page stays whole. Letting every card split made
+          grid cards start at the foot of a page with all their content moved
+          on, leaving an EMPTY CARD FRAME (up to 16 pages in one report).
+        - A card that can outgrow a page — it holds a table or a gallery, or is
+          marked class="long" — may split. Keeping it whole cannot be honoured,
+          and the engine answers with a BLANK PAGE. In print it also stacks its
+          photo above its text: a split grid row leaves a heading stranded and
+          an empty photo column running onto the next page, a split block does
+          not. Its parts are still held together.
+        If a card with neither is still taller than a page, add class="long".
+     2. Never strand a lead-in: a heading, a term, or a paragraph that introduces
+        a quote or table stays with what follows it.
+     3. A short table stays whole; a long one (class="long") splits between rows
+        and repeats its header.
+     4. Colour is forced through, and the page is light whatever the screen theme. */
+  @page { size: A4; margin: 14mm 12mm 16mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #fff; }
+    .wrap { max-width: none; padding: 0; }
+    .lbx { display: none !important; }
+    h1, h2, h3, .card-head, dt, p:has(+ blockquote), p:has(+ table), p:has(+ .scroll) { break-after: avoid; }
+    blockquote, figure, table:not(.long), .card-head, dt, dd, .action, .gallery img { break-inside: avoid; }
+    h1, h2, h3, h4 { break-inside: avoid; }
+    .card { break-inside: avoid; }
+    .card.long, .card:has(table, .gallery) { break-inside: auto; display: block; }
+    .card.long > figure, .card:has(table, .gallery) > figure { break-after: avoid; }
+    .card.long > figure img, .card:has(table, .gallery) > figure img { width: 100%; height: auto; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    .card > figure img { min-height: 0; max-height: 62mm; object-fit: contain; }
+  }
+
+  /* ===================== KIT — copy to here ======================= */
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Reference document kit</h1>
+  <p class="meta">Print rules and click-to-zoom photographs, in one page you can copy from.</p>
+</header>
+
+<h2>What this page demonstrates</h2>
+<p>Every pattern below is here because it has broken a real document. Export this page with
+<code>./scripts/export-doc-pdf.sh docs/documents/reference-document-kit.html</code> and every page
+of the PDF should hold together: no heading at the foot of a page, no quote split in two, no
+blank page before the tall card, and no empty card frame at the foot of a page.</p>
+
+<p>A lead-in like the one ending this paragraph is the classic stranding case. It must travel
+with the quotation it introduces:</p>
+<blockquote>Quoted wording goes in a blockquote, never in an ordinary paragraph, so it can be
+kept whole across a page break and is visibly the other party's words rather than ours.</blockquote>
+
+<p>A short table stays in one piece:</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Pattern</th><th>Rule</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Short card</td><td>Stays whole</td><td>Letting it split leaves an empty card frame at the page foot</td></tr>
+    <tr><td>Tall card</td><td>Has a table or gallery, or <code>class="long"</code>: may split, parts whole</td><td>Keeping it whole leaves a blank page before it</td></tr>
+    <tr><td>Lead-in paragraph</td><td>No break after it</td><td>A colon at the foot of a page reads as a missing sentence</td></tr>
+    <tr><td>Long table</td><td><code>class="long"</code>: split between rows, repeat the header</td><td>A table taller than a page cannot stay whole</td></tr>
+    <tr><td>Photographs</td><td>Zoom on click; hidden overlay in print</td><td>Readers need the detail; paper does not need the overlay</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Findings</h2>
+
+<article class="card">
+  <figure><img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23dfe4ec'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EPhotograph 1%3C/text%3E%3C/svg%3E" alt="Placeholder photograph for a short finding card"></figure>
+  <div class="body">
+    <div class="card-head"><span class="ref">F-01</span></div>
+    <h3>A short card stays together without being told to</h3>
+    <dl>
+      <dt>Found</dt><dd>A card shorter than the page fits on it, so the parts rule never has to act.</dd>
+      <dt>Rule</dt><dd>Its heading, each definition and its action are each kept whole.</dd>
+    </dl>
+    <p class="action"><b>Action:</b> nothing — this is the normal case.</p>
+  </div>
+</article>
+
+<article class="card">
+  <figure><img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23e7e1d6'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EPhotograph 2%3C/text%3E%3C/svg%3E" alt="Placeholder photograph for a tall finding card"></figure>
+  <div class="body">
+    <div class="card-head"><span class="ref">F-02</span></div>
+    <h3>A tall card splits cleanly instead of leaving a blank page</h3>
+    <dl>
+      <dt>Found</dt><dd>This card carries a gallery and long text, so it is taller than an A4 text
+      column. With <code>break-inside: avoid</code> on the whole card, the print engine cannot keep it
+      together, so it moves the card to a fresh page and leaves the page before it empty.</dd>
+      <dt>Rule</dt><dd>Because it holds a gallery, the card is allowed to break. Its heading, each
+      term, each definition, each photograph and its action are not — so the split lands between two
+      whole parts. A card without a table or gallery stays whole instead: letting every card split
+      leaves an empty card frame wherever one starts too near the foot of a page.</dd>
+      <dt>Evidence</dt><dd>A customer inspection report lost two A4 pages to exactly this before the
+      rule changed. Its table of openings and its product proposal were the two tall cards.</dd>
+      <dt>Check</dt><dd>After exporting, look for a page with no text and no image — that is a blank
+      page (counting dark pixels instead flags any light page holding a short table or a footer). Then
+      look at the last card on each page: a card-coloured box with nothing in it is an empty frame.</dd>
+    </dl>
+    <div class="gallery">
+      <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23d6e2dc'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery A%3C/text%3E%3C/svg%3E" alt="Gallery placeholder A">
+      <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23dcd8e8'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery B%3C/text%3E%3C/svg%3E" alt="Gallery placeholder B">
+      <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23e8dcd8'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery C%3C/text%3E%3C/svg%3E" alt="Gallery placeholder C">
+      <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23dfe8d8'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery D%3C/text%3E%3C/svg%3E" alt="Gallery placeholder D">
+    </div>
+    <p class="action"><b>Action:</b> copy the KIT blocks into any page that carries photographs or
+    tall cards, and export it before sending.</p>
+  </div>
+</article>
+
+<h2>A long table</h2>
+<p>A table that cannot fit on one page gets <code>class="long"</code>: it breaks between rows and
+repeats its header on the next page.</p>
+<div class="scroll">
+<table class="long">
+  <thead><tr><th>#</th><th>Item</th><th>Note</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Row</td><td>Rows never split internally.</td></tr>
+    <tr><td>2</td><td>Row</td><td>The header row repeats after a page break.</td></tr>
+    <tr><td>3</td><td>Row</td><td>Only a table marked long is allowed to break at all.</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ===================== KIT — copy from here ===================== -->
+<div class="lbx" id="lbx" role="dialog" aria-modal="true" aria-label="Enlarged photograph">
+  <button class="x" type="button" aria-label="Close">&times;</button>
+  <img alt="">
+  <p class="cap"></p>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('lbx');
+  var big = box.querySelector('img');
+  var cap = box.querySelector('.cap');
+  var last = null;
+
+  function open(src, alt, from) {
+    big.src = src; big.alt = alt || '';
+    cap.textContent = alt || '';
+    box.setAttribute('open', '');
+    last = from;
+    box.querySelector('.x').focus();
+  }
+  function close() {
+    box.removeAttribute('open');
+    big.removeAttribute('src');          /* not src='' — that re-requests the page */
+    if (last) { last.focus(); last = null; }
+  }
+
+  document.querySelectorAll('.card > figure img, .gallery img, img.zoomable').forEach(function (img) {
+    img.tabIndex = 0;
+    img.addEventListener('click', function () { open(img.src, img.alt, img); });
+    img.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img.src, img.alt, img); }
+    });
+  });
+
+  box.addEventListener('click', function (e) {
+    if (e.target === box || e.target.classList.contains('x')) { close(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && box.hasAttribute('open')) { close(); }
+  });
+})();
+</script>
+<!-- ===================== KIT — copy to here ======================= -->
+</body>
+</html>
