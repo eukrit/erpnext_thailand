@@ -1,0 +1,233 @@
+name: build-check
+
+# Build validation for every PR — the gate that makes Dependabot auto-merge of
+# major version bumps safe. It reproduces the build the repo ACTUALLY uses, so a
+# dependency bump that can't install / can't build fails here and is held instead
+# of auto-merged.
+#
+# Detection order (validates the real build, not unused scaffolding):
+#   1. docker build — ONLY if the repo's own CI builds an image, i.e. a
+#      cloudbuild.yaml with a docker build step. A Dockerfile alone is not enough:
+#      many repos carry template Dockerfiles they never build/deploy (their
+#      cloudbuild has no docker step), and failing a PR on an artifact the project
+#      never ships would be wrong.
+#   2. node   — pnpm (pnpm-lock.yaml) / yarn (yarn.lock) / npm ci (package-lock.json)
+#      / npm install (no lockfile), then `run --if-present build`. The flag goes
+#      BEFORE the script name: see the comment on the pnpm branch below.
+#   3. python — pip install requirements.txt, then compile src/.
+#   4. none of the above — pass (nothing to validate).
+#
+# A SECOND step then builds Dockerfile.python if it is present. Step 1 builds the
+# default ./Dockerfile, so in this template repo — the only place both Dockerfiles
+# coexist — the python profile's image was never built by any workflow and its
+# gate was vacuous. See the step's own comment.
+#
+# Needs NO secrets (build only; never pushes, never deploys), so it runs on
+# Dependabot PRs, which get a read-only token and no repo secrets.
+#
+# workflow_dispatch is the manual escape hatch for a REQUIRED check. GitHub runs
+# `pull_request` workflows against the computed merge commit, so when it cannot
+# compute mergeability the event never fires, this check never reports, and the
+# PR is unmergeable through no fault of the code. Dispatching on the head ref
+# still builds the real commit, so the gate keeps its meaning. Every other
+# pull_request workflow here already had the hatch; this one was the odd one out
+# (re-added in tensile-projects, PR #316). tests/verify-self-check.sh keeps it.
+#
+# Draft and docs/data-only PRs skip the build (v7.7.0), inside the job so a
+# required build-check still reports `success` -- see scripts/ci-skip-check.py.
+# ready_for_review is listed so a draft gets its build when it is marked ready.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read   # scripts/ci-skip-check.py lists the PR's files (v7.7.0)
+
+concurrency:
+  # A newer push to the same PR supersedes the run on the older head, so cancel
+  # it. Pushes to main, schedules and dispatches group by commit (github.sha),
+  # so they are never cancelled. (v6.17.0)
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Decide what this PR needs
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f scripts/ci-skip-check.py ]; then
+            python3 scripts/ci-skip-check.py
+          else
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build validation
+        if: steps.gate.outputs.mode == 'full'
+        run: |
+          set -euo pipefail
+
+          docker_is_used() {
+            [ -f Dockerfile ] && [ -f cloudbuild.yaml ] && \
+              grep -qiE "docker.*build|gcr.io/cloud-builders/docker" cloudbuild.yaml
+          }
+
+          if docker_is_used; then
+            echo "::group::docker build (image is built by cloudbuild.yaml)"
+            docker build -t "pr-build-check:${GITHUB_SHA::7}" .
+            echo "::endgroup::"
+            echo "OK — image builds"
+          elif [ -f package.json ]; then
+            echo "::group::node ($( [ -f pnpm-lock.yaml ] && echo pnpm || { [ -f yarn.lock ] && echo yarn || { [ -f package-lock.json ] && echo 'npm ci' || echo 'npm install'; }; } ))"
+            if [ -f pnpm-lock.yaml ]; then
+              corepack enable && corepack prepare pnpm@latest --activate
+              pnpm install --frozen-lockfile
+              # `--if-present` BEFORE the script name, always. pnpm treats anything
+              # after the script name as an argument FOR the script and forwards it,
+              # so `pnpm run build --if-present` ran the repo's build with the flag
+              # appended. Measured 2026-12-03 on pnpm 9.12.3 and 11.6.0, on a
+              # workspace root whose build script is `pnpm -r build`:
+              #   pnpm run build --if-present  ->  pnpm -r build "--if-present"
+              #                                ->  next build "--if-present"
+              #                                ->  error: unknown option '--if-present'
+              #   pnpm run --if-present build  ->  pnpm -r build   (and nothing is forwarded)
+              # That is how gocorp1/trakswing-website#53's build-check failed in both
+              # workspaces at once (ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL). npm parses its
+              # own flags in either position, so this form is correct for both.
+              pnpm run --if-present build
+            elif [ -f yarn.lock ]; then
+              corepack enable
+              yarn install --frozen-lockfile
+              yarn run build || echo "no build script"
+            elif [ -f package-lock.json ]; then
+              npm ci
+              npm run --if-present build
+            else
+              npm install
+              npm run --if-present build
+            fi
+            echo "::endgroup::"
+            echo "OK — node deps install and build"
+          elif [ -f requirements.txt ]; then
+            echo "::group::pip"
+            python3 -m pip install --upgrade pip
+            python3 -m pip install -r requirements.txt
+            if [ -d src ]; then python3 -m compileall -q src; fi
+            echo "::endgroup::"
+            echo "OK — python deps install and sources compile"
+          else
+            echo "no recognized build surface (docker/node/python) — nothing to validate"
+          fi
+
+      # Dockerfile.python is the python profile's Dockerfile: setup-v5.sh (and
+      # apply-to-existing.sh) rename it to `Dockerfile` when scaffolding with
+      # --language python, and delete it for --language node. So this step only
+      # ever fires HERE, in the template repo, where both Dockerfiles coexist and
+      # the step above builds the default ./Dockerfile — the node one.
+      #
+      # Without it the gate is vacuous: PR #1 (python 3.11-slim -> 3.14-slim)
+      # changed ONLY Dockerfile.python, build-check went green, and it merged
+      # (bcca28e) with nothing having built the file it changed.
+      #
+      # Temp build context because Dockerfile.python does `COPY requirements.txt ./`
+      # and the template ships requirements.txt.example (the scaffold renames it),
+      # so building from the repo root would fail on the missing file rather than
+      # on anything real.
+      #
+      # Unconditional, not path-filtered: the filter would be more machinery than
+      # the build it guards, it would also have to fire on requirements.txt.example,
+      # and a gate whose condition doesn't match reality is the exact bug being
+      # fixed here. Cost is one slim image + a handful of wheels.
+      - name: Build validation — Dockerfile.python (python profile)
+        if: steps.gate.outputs.mode == 'full'
+        run: |
+          set -euo pipefail
+
+          if [ ! -f Dockerfile.python ]; then
+            echo "no Dockerfile.python — nothing to validate"
+            exit 0
+          fi
+
+          if [ -f requirements.txt ]; then
+            req=requirements.txt
+          elif [ -f requirements.txt.example ]; then
+            req=requirements.txt.example
+          else
+            echo "Dockerfile.python present but no requirements.txt(.example) to stage — skipping"
+            exit 0
+          fi
+
+          echo "::group::docker build -f Dockerfile.python (requirements staged from $req)"
+          ctx=$(mktemp -d)
+          cp Dockerfile.python "$ctx/Dockerfile"
+          cp "$req" "$ctx/requirements.txt"
+          docker build -t "pr-build-check-python:${GITHUB_SHA::7}" "$ctx"
+          echo "::endgroup::"
+          echo "OK — Dockerfile.python builds ($(head -1 Dockerfile.python))"
+
+      # Sibling Dockerfiles this repo's own CI/CD deploys. The two steps above
+      # cover ./Dockerfile and Dockerfile.python; nothing covered anything else.
+      #
+      # Measured on eukrit/survey, 2026-11-23: it deploys THREE images — the web
+      # service from ./Dockerfile plus two Cloud Run jobs from
+      # Dockerfile.scan-engine and Dockerfile.trueline, both still
+      # python:3.11-slim. PR #275 raised `scipy>=1.18.1` in the SHARED
+      # requirements.txt; scipy 1.18 declares Requires-Python >=3.12 and ships no
+      # cp311 wheel, so both job images became unbuildable. All six required
+      # checks passed, it merged, and its two Cloud Build triggers failed within
+      # the minute — nothing in CI had ever looked at either file.
+      #
+      # The rule is "a sibling Dockerfile is built iff some cloudbuild config in
+      # the repo names it", not "build every Dockerfile.*". That is deliberately
+      # narrow: it is exactly the set this repo deploys, it can never fire on a
+      # `Dockerfile.pre-upgrade` parked by apply-to-existing.sh, and it can never
+      # fire on a template leftover a repo carries but does not build. The
+      # discovery is scripts/list-deployed-dockerfiles.sh so it is testable
+      # without docker (tests/list-deployed-dockerfiles-test.sh).
+      - name: Build validation — sibling Dockerfiles this repo deploys
+        if: steps.gate.outputs.mode == 'full'
+        run: |
+          set -euo pipefail
+
+          if [ ! -x ./scripts/list-deployed-dockerfiles.sh ]; then
+            echo "scripts/list-deployed-dockerfiles.sh absent — skipping"
+            exit 0
+          fi
+
+          # Not `mapfile < <(...)`: a process substitution's exit status is
+          # lost, and the script exits 1 on a `# build-check: not-deployed`
+          # marker with no reason. That must fail this step, not skip.
+          skips="$RUNNER_TEMP/build-check-skips.txt"
+          if ! out=$(./scripts/list-deployed-dockerfiles.sh 2>"$skips"); then
+            cat "$skips" >&2
+            echo "::error::list-deployed-dockerfiles.sh failed — see the lines above"
+            exit 1
+          fi
+          # Every config skipped as not-deployed, with its reason, on every run.
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            echo "$line"
+            echo "::notice title=build-check skipped a config::${line#\[list-deployed-dockerfiles\] }"
+          done <"$skips"
+          mapfile -t files < <(printf '%s' "$out" | sed '/^$/d')
+
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no sibling Dockerfile is named by a deployed cloudbuild config — nothing to validate"
+            exit 0
+          fi
+
+          echo "this repo deploys ${#files[@]} sibling image(s): ${files[*]}"
+          for f in "${files[@]}"; do
+            tag="pr-build-check-$(printf '%s' "$f" | tr '/.' '--' | tr '[:upper:]' '[:lower:]')"
+            echo "::group::docker build -f $f ."
+            docker build -f "$f" -t "${tag}:${GITHUB_SHA::7}" .
+            echo "::endgroup::"
+            echo "OK — $f builds ($(head -1 "$f"))"
+          done

@@ -1,0 +1,62 @@
+# erpnext_thailand
+
+> _One sentence: what this project is and who it is for. Replace this line — it is
+> the first thing a collaborator reads._
+
+Scaffolded 2026-12-14 from [`repo-template`](https://github.com/eukrit/repo-template).
+
+## Status
+
+| | |
+|---|---|
+| **Version** | latest entry in [`BUILD_LOG.md`](BUILD_LOG.md) |
+| **Hub** | https://gateway.goco.bz/erpnext_thailand/ |
+| **Reference** | [`PROJECT_INDEX.md`](PROJECT_INDEX.md) — directory map, credentials, schedulers, relationships |
+| **GCP project** | `ai-agents-go` (region `asia-southeast1`) |
+| **Cloud Run** | _(none yet — record the service name here after the first deploy)_ |
+
+## Quick start
+
+```bash
+# Secrets come from GCP Secret Manager via ADC — never from a file in this repo.
+bash scripts/adc-doctor.sh                       # confirm ADC before anything else
+eval "$(./scripts/load-secrets-into-env.sh)"     # bindings declared in secrets.manifest.json
+
+./scripts/verify.sh                              # the gate every push must pass
+```
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `src/` | Source code |
+| `scripts/` | Project automation (`verify.sh`, the three page generators, shipping) |
+| `docs/` | Hub, build summary, architecture + `dashboards/ reports/ forms/ summaries/ documents/ catalogs/` |
+| `tests/` | Test suites run by `verify.sh` |
+| `.claude/` | Agents, slash commands, skills, `PROGRESS.md` |
+| `.github/workflows/` | verify, PR review, issue enrichment, nightly secrets scan |
+
+All generated HTML lives under `docs/` and is served **only** through
+`gateway.goco.bz/erpnext_thailand/` — never a raw `*.run.app`, bucket or GitHub Pages URL.
+
+## After every change
+
+1. Append a semver entry to [`BUILD_LOG.md`](BUILD_LOG.md) — this project's history lives there,
+   not in `CHANGELOG.md`.
+2. Regenerate the pages: `./scripts/generate-build-summary.sh`,
+   `./scripts/generate-architecture-page.sh` (when the architecture moved),
+   then `./scripts/generate-hub-page.sh`.
+3. `./scripts/verify.sh`, then ship.
+
+## Process standards
+
+Rules 0–20 are **not** restated here. They are canonical in
+`go-access-gateway/sop/rules.md` and reach every session automatically via Session Bootstrap.
+Read them there; do not copy them into this repo.
+
+## Security & collaboration
+
+- [`SECURITY.md`](SECURITY.md) — reporting, secret handling, what is public
+- [`COLLABORATORS.md`](COLLABORATORS.md) — who has access and to what
+- No credential file ever belongs in this repo. `.gitignore` and `scripts/verify.sh` §1 are
+  built to fail the push if one appears.

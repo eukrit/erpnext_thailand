@@ -1,0 +1,22 @@
+[
+  {
+    "name": "keep-5-newest",
+    "action": {"type": "Keep"},
+    "mostRecentVersions": {"keepCount": 5}
+  },
+  {
+    "name": "keep-pinned",
+    "action": {"type": "Keep"},
+    "condition": {"tagState": "TAGGED", "tagPrefixes": ["keep-", "latest"]}
+  },
+  {
+    "name": "delete-untagged-14d",
+    "action": {"type": "Delete"},
+    "condition": {"tagState": "UNTAGGED", "olderThan": "14d"}
+  },
+  {
+    "name": "delete-tagged-30d",
+    "action": {"type": "Delete"},
+    "condition": {"tagState": "TAGGED", "olderThan": "30d"}
+  }
+]

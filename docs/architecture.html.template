@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{PROJECT_NAME}} — Architecture</title>
+  <style>
+    body { font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1, h2 { margin-bottom: 0.5em; }
+    .meta { color: #666; font-size: 13px; }
+    pre, code { background: #f4f4f4; }
+    pre { padding: 1rem; border-radius: 4px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>{{PROJECT_NAME}} — Architecture</h1>
+  <p class="meta">Generated from <code>PROJECT_INDEX.md</code> Security Surface + Relationships by <code>./scripts/generate-architecture-page.sh</code>.</p>
+  <h2>Components</h2>
+  <ul><li>(populated by generator)</li></ul>
+  <h2>Data flow</h2>
+  <p>(populated by generator)</p>
+  <h2>Security surface</h2>
+  <p>See <code>SECURITY.md</code>.</p>
+</body>
+</html>

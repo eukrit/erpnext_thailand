@@ -1,0 +1,24 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+# Sourced by bash (scripts/install-security-tool.sh): a CR would end up inside
+# every pinned sha256 on a Windows checkout and fail the comparison (v7.0.0).
+*.env text eol=lf
+.trivyignore text eol=lf
+# Read field-by-field with awk (apply-to-existing.sh known_template_blob): under
+# `* text=auto` a Windows checkout would hold it CRLF, and the CR would ride along
+# on the version note printed into the upgrade log (v7.7.6).
+.template/generator-blobs.txt text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary

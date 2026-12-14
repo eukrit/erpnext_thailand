@@ -1,0 +1,12 @@
+# .trivyignore — trivy's baseline: findings accepted on purpose.
+#
+# Read by trivy itself (trivy-fs.yml and the cloudbuild.yaml scan-image step).
+# Every entry gets a reason line and an expiry, so a risk acceptance is a dated
+# decision rather than a permanent hole:
+#
+#   # <why this is accepted, and who decided> (YYYY-MM-DD)
+#   CVE-2026-12345 exp:YYYY-MM-DD
+#
+# trivy stops ignoring an entry on its expiry date, so it fails the gate again.
+# The gate only blocks FIXABLE findings (--ignore-unfixed): a CVE with no fix
+# needs no entry here. Empty in the template on purpose.

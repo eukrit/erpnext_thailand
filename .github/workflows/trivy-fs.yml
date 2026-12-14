@@ -1,0 +1,116 @@
+name: trivy-fs
+
+# Filesystem scan with Trivy. GitLab parity: "Dependency Scanning" (vulnerable
+# packages in lockfiles) + "IaC Scanning" (misconfigured Dockerfile / YAML).
+# Free, no GitHub Advanced Security required. Complements Dependabot: Dependabot
+# opens fix PRs; this fails CI when a known-fixable HIGH/CRITICAL ships.
+#
+# Secret detection is intentionally NOT enabled here — gitleaks + trufflehog
+# (verify.yml + nightly-secrets-scan.yml) already own that surface.
+#
+# Enforcement is opt-in (same gate as semgrep.yml):
+#   - create  .github/security-enforce.opt-in  -> blocking findings FAIL the check
+#   - absent                                    -> report-only
+# Blocking = FIXABLE (--ignore-unfixed) HIGH/CRITICAL vulnerabilities and
+# HIGH/CRITICAL misconfigurations not accepted in .trivyignore. An unfixable CVE
+# is a risk-acceptance decision, not a PR failure. Accept one with a dated
+# `exp:YYYY-MM-DD` entry in .trivyignore (see that file). The decision and the
+# summary come from scripts/security-gate.py, shared with semgrep.yml.
+#
+# The binary is installed by scripts/install-security-tool.sh, which checks its
+# sha256 against .github/security-tools.env before extracting it (v7.0.0).
+
+# No `push: main` (v7.7.0): the PR already ran this scan, and the Monday
+# schedule below still scans main. See verify.yml.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: '37 3 * * 1'        # Mondays 03:37 UTC = 10:37 ICT
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read   # scripts/ci-skip-check.py lists the PR's files (v7.7.0)
+
+concurrency:
+  # A newer push to the same PR supersedes the run on the older head, so cancel
+  # it. Pushes to main, schedules and dispatches group by commit (github.sha),
+  # so they are never cancelled. (v6.17.0)
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  trivy-fs:
+    runs-on: ubuntu-latest
+    steps:
+      # Everything except docs/ (v6.17.0). Trivy reads dependency manifests,
+      # lockfiles and IaC (Dockerfile, YAML); docs/ holds the generated HTML and
+      # its media (Rule 13), none of which trivy scans for vulnerabilities or
+      # misconfiguration. In gocorp1/leka-projects that folder is 1.65 GB of a
+      # 1.84 GB tree and its clone was 51 s of a 1m24 job. A sparse checkout in
+      # actions/checkout also implies --filter=blob:none, so no docs/ blob is
+      # downloaded.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/
+
+      # Docs/data-only and draft PRs skip the scan (v7.7.0): trivy reads
+      # manifests, lockfiles and IaC, none of which such a PR changes. Inside
+      # the job, because trivy-fs is a required check. See semgrep.yml.
+      - name: Decide what this PR needs
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f scripts/ci-skip-check.py ]; then
+            python3 scripts/ci-skip-check.py
+          else
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          fi
+
+      # GH_TOKEN: download through the authenticated API (v7.2.5).
+      - name: Install trivy (pinned, sha256-verified)
+        if: steps.gate.outputs.mode == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/install-security-tool.sh trivy
+
+      - name: Scan filesystem (deps + IaC)
+        if: steps.gate.outputs.mode == 'full'
+        run: |
+          set +e
+          # --exit-code 0: the scan reports, security-gate.py decides. Any
+          # non-zero rc is therefore trivy itself failing, and the gate fails
+          # closed on it.
+          trivy fs . \
+            --scanners vuln,misconfig \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --ignorefile .trivyignore \
+            --no-progress \
+            --exit-code 0 \
+            --format json --output trivy-fs.json
+          echo "code=$?" >> "$GITHUB_ENV"
+
+      - name: Gate on blocking findings
+        if: always() && steps.gate.outputs.mode == 'full'
+        run: |
+          set -o pipefail
+          python3 scripts/security-gate.py trivy \
+            --report trivy-fs.json --rc "${code:-99}" \
+            --fail-on HIGH,CRITICAL \
+            --title "Trivy filesystem scan (deps + IaC)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always() && steps.gate.outputs.mode == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: trivy-fs-report
+          path: trivy-fs.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,59 @@
+name: deliverable-guards
+
+# Two checks on what a PR publishes, from CLAUDE.md's managed sections:
+#   cost-terms   -- no cost/margin wording on a page anyone but the owner can open
+#                   ("Cost / COGS confidentiality", rule 8)
+#   large-files  -- nothing added or grown over 10 MB ("Generated HTML", rule 5)
+# Both are no-ops in a repo with nothing to check (no gateway-pages.json, no big files).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to the same PR supersedes the run on the older head, so cancel
+  # it. Pushes to main, schedules and dispatches group by commit (github.sha),
+  # so they are never cancelled. (v6.17.0)
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history (check-large-files.sh diffs against the base branch), but
+      # only the files the two checks read (v6.17.0):
+      #   * check-cost-terms.py reads gateway-pages.json, .claude/cost-guard-baseline.json
+      #     and every registered .html/.htm page. It SKIPS a registered page that is
+      #     not on disk, silently, so every .html/.htm anywhere in the tree must be
+      #     checked out -- hence `*.html` / `*.htm` at any depth, not just docs/.
+      #   * check-large-files.sh reads blob sizes from git, never the working tree;
+      #     a size it needs for a file outside this checkout is fetched on demand.
+      # A sparse checkout implies --filter=blob:none, so history arrives as commits
+      # and trees and images, PDFs and models are never downloaded.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /scripts/
+            /.claude/
+            *.html
+            *.htm
+      - name: No cost wording on non-admin pages
+        if: hashFiles('scripts/check-cost-terms.py') != ''
+        run: python3 scripts/check-cost-terms.py
+      - name: No large files added or grown
+        if: hashFiles('scripts/check-large-files.sh') != ''
+        # Through env, never ${{ }} inside run: a branch name is text a writer
+        # chooses, and an expression is pasted into the script before the shell
+        # parses it (zizmor template-injection; semgrep run-shell-injection).
+        env:
+          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+        run: ./scripts/check-large-files.sh "origin/$BASE_REF"
