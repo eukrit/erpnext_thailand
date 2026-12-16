@@ -7,6 +7,17 @@ from frappe.utils import flt
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
+def is_thai_company(company):
+	"""Return True only when the ERPNext Company's country is Thailand.
+
+	Allows multi-company sites (e.g. Thai + Singapore entities on the same bench)
+	to post documents for non-Thai companies without requiring Thai Tax Settings.
+	"""
+	if not company:
+		return False
+	return frappe.get_cached_value("Company", company, "country") == "Thailand"
+
+
 def get_thai_tax_settings(company):
 	settings = frappe.get_single("Thai Tax Settings")
 	accounts = list(filter(lambda x: x.company == company, settings.company_accounts))
@@ -21,7 +32,7 @@ def get_thai_tax_settings(company):
 
 
 def create_tax_invoice_on_gl_tax(doc, method):
-	if doc.flags.from_repost:
+	if doc.flags.from_repost or not is_thai_company(doc.company):
 		return
 	# Auto create Tax Invoice only when account equal to tax account.
 	setting = get_thai_tax_settings(doc.company)
@@ -264,6 +275,8 @@ def update_voucher_tinv(doctype, voucher, tinv, split_tax_invoice=False):
 
 
 def validate_company_address(doc, method):
+	if not is_thai_company(doc.company):
+		return
 	if not doc.company_tax_address:
 		addresses = frappe.db.get_all(
 			"Address",
@@ -275,6 +288,8 @@ def validate_company_address(doc, method):
 
 
 def validate_tax_invoice(doc, method):
+	if not is_thai_company(doc.company):
+		return
 	# If taxes contain tax account, tax invoice is required.
 	setting = get_thai_tax_settings(doc.company)
 	tax_account = setting.purchase_tax_account
@@ -298,6 +313,8 @@ def validate_tax_invoice(doc, method):
 
 def validate_sales_tax_invoice_zero_tax(doc, method):
 	"""When manual key-in is enabled, require Tax Invoice Number/Date on zero-tax Sales Invoices."""
+	if not is_thai_company(doc.company):
+		return
 	setting = get_thai_tax_settings(doc.company)
 	if not (
 		setting.create_sales_taxinv_on_zero_tax
@@ -396,7 +413,7 @@ def make_clear_vat_journal_entry(dt, dn):
 
 
 def clear_invoice_undue_tax(doc, method):
-	if frappe.flags.get("in_clear_invoice_undue_tax"):
+	if frappe.flags.get("in_clear_invoice_undue_tax") or not is_thai_company(doc.company):
 		return
 	old_doc = doc.get_doc_before_save()
 	if (
@@ -549,6 +566,8 @@ def is_tax_reset(doc, tax_accounts):
 
 
 def prepare_journal_entry_tax_invoice_detail(doc, method):
+	if not is_thai_company(doc.company):
+		return
 	setting = get_thai_tax_settings(doc.company)
 	tax_accounts = [setting.sales_tax_account, setting.purchase_tax_account]
 	precision = get_field_precision(
@@ -601,7 +620,7 @@ def prepare_journal_entry_tax_invoice_detail(doc, method):
 # Zero Tax Invoice for Sales Ivoice
 def create_sales_tax_invoice_on_zero_tax(doc, method):
 	"""This method is used for Sales Invoice only"""
-	if doc.flags.from_repost:
+	if doc.flags.from_repost or not is_thai_company(doc.company):
 		return
 	if doc.doctype != "Sales Invoice":
 		return
@@ -641,6 +660,8 @@ def create_sales_tax_invoice_zero_tax(doc, doctype, base_amount, account):
 
 
 def cancel_related_tax_invoice(doc, method):
+	if not is_thai_company(doc.company):
+		return
 	doctypes = ["Sales Tax Invoice", "Purchase Tax Invoice"]
 	for doctype in doctypes:
 		tinv = frappe.get_all(
