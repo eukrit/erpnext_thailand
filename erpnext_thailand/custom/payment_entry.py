@@ -19,7 +19,7 @@ except ImportError:
 
 	origin_get_payment_entry_for_employee = None
 	_hrms_installed = False
-from erpnext_thailand.custom.custom_api import get_thai_tax_settings
+from erpnext_thailand.custom.custom_api import get_thai_tax_settings, is_thai_company
 
 REF_DOCTYPES = ["Purchase Invoice", "Expense Claim", "Journal Entry"]
 
@@ -281,7 +281,7 @@ def reconcile_undue_tax(doc, method):
 
 def reconcile_undue_tax_gls(vouchers, company, unreconcile=False):
 	"""Only if bs_reconcile app is install, reconcile/unreconcile undue tax gl entries"""
-	if "bs_reconcile" not in frappe.get_installed_apps():
+	if "bs_reconcile" not in frappe.get_installed_apps() or not is_thai_company(company):
 		return
 	try:
 		from bs_reconcile.balance_sheet_reconciliation import utils
