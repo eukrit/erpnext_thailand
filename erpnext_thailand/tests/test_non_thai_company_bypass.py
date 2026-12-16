@@ -13,13 +13,27 @@ def _install_frappe_stub(company_countries: dict[str, str]):
 	frappe = types.ModuleType("frappe")
 	frappe._ = lambda s: s
 	frappe.flags = types.SimpleNamespace(get=lambda k, d=None: None)
-	frappe.whitelist = lambda *a, **kw: (lambda fn: fn) if not a or not callable(a[0]) else a[0]
-	frappe.get_cached_value = MagicMock(side_effect=lambda dt, name, field: company_countries.get(name))
-	frappe.get_single = MagicMock(side_effect=AssertionError("Thai Tax Settings must not be loaded for non-Thai company"))
-	frappe.get_installed_apps = MagicMock(return_value=["erpnext", "erpnext_thailand", "bs_reconcile"])
-	frappe.get_all = MagicMock(side_effect=AssertionError("get_all must not run for non-Thai company"))
+	frappe.whitelist = (
+		lambda *a, **kw: (lambda fn: fn) if not a or not callable(a[0]) else a[0]
+	)
+	frappe.get_cached_value = MagicMock(
+		side_effect=lambda dt, name, field: company_countries.get(name)
+	)
+	frappe.get_single = MagicMock(
+		side_effect=AssertionError(
+			"Thai Tax Settings must not be loaded for non-Thai company"
+		)
+	)
+	frappe.get_installed_apps = MagicMock(
+		return_value=["erpnext", "erpnext_thailand", "bs_reconcile"]
+	)
+	frappe.get_all = MagicMock(
+		side_effect=AssertionError("get_all must not run for non-Thai company")
+	)
 	frappe.db = types.SimpleNamespace(
-		get_all=MagicMock(side_effect=AssertionError("db.get_all must not run for non-Thai company"))
+		get_all=MagicMock(
+			side_effect=AssertionError("db.get_all must not run for non-Thai company")
+		)
 	)
 	frappe.throw = MagicMock(side_effect=RuntimeError("frappe.throw called"))
 	frappe.utils = types.SimpleNamespace(
@@ -92,7 +106,9 @@ class NonThaiCompanyBypassTests(unittest.TestCase):
 		self.frappe.get_single.assert_not_called()
 
 	def test_thai_company_still_requires_thai_tax_settings(self):
-		self.frappe.get_single = MagicMock(return_value=types.SimpleNamespace(company_accounts=[]))
+		self.frappe.get_single = MagicMock(
+			return_value=types.SimpleNamespace(company_accounts=[])
+		)
 		th_doc = types.SimpleNamespace(
 			doctype="Sales Invoice",
 			name="SINV-GO-0001",

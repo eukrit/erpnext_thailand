@@ -81,11 +81,16 @@ def add_thai_tax_to_accounts_sidebar():
 
 	from frappe.desk.doctype.custom_sidebar import custom_sidebar
 
-	if not all(hasattr(custom_sidebar, fn) for fn in ("layer_arrangement", "_save_customization")):
+	if not all(
+		hasattr(custom_sidebar, fn) for fn in ("layer_arrangement", "_save_customization")
+	):
 		return
 
 	items = custom_sidebar.layer_arrangement("Accounts", None)
-	if any(item.get("type") == "Section Break" and item.get("label") == "Thai Tax" for item in items):
+	if any(
+		item.get("type") == "Section Break" and item.get("label") == "Thai Tax"
+		for item in items
+	):
 		return
 
 	print("Adding Thai Tax to Accounts sidebar...")
