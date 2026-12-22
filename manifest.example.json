@@ -1,0 +1,25 @@
+{
+  "_doc": "Non-secret project metadata. Never put credential VALUES here. For secret BINDINGS see secrets.manifest.json.",
+  "project_name": "erpnext_thailand",
+  "template": "claude-template-v5",
+  "version": "5.3.60",
+  "gcp": {
+    "project_id": "ai-agents-go",
+    "project_number": "538978391890",
+    "region": "asia-southeast1",
+    "service_account": "claude@ai-agents-go.iam.gserviceaccount.com"
+  },
+  "cloud_run": {
+    "service": "erpnext_thailand",
+    "ingress": "all",
+    "_doc_ingress": "Rule 14: --ingress=all + --no-allow-unauthenticated; IAM is the gate and the gateway SA holds run.invoker. Internal ingress is unreachable from go-access-gateway (no VPC egress)."
+  },
+  "github": {
+    "repo": "eukrit/erpnext_thailand",
+    "default_branch": "main"
+  },
+  "routers": {
+    "uses_gmail_router": false,
+    "uses_slack_router": false
+  }
+}

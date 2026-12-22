@@ -1,0 +1,42 @@
+# erpnext_thailand — Security
+
+Rule 11. Threat model + offboarding + risk matrix. Updated whenever scope changes.
+
+## Threat model
+
+| Asset | Threat | Mitigation |
+|---|---|---|
+| SM secrets | Leak via committed credential file | Pre-commit gitleaks, push-time verify, PR-time `secrets-auditor`, nightly trufflehog full history |
+| SM secrets | Excessive read access | IAM conditions scoping `secretmanager.secretAccessor` to specific secrets |
+| Source code | Unauthorized push | Branch protection + CODEOWNERS on `main` |
+| Production runtime | Stolen SA key | No SA key files on disk; ADC + WIF only; `--no-allow-unauthenticated` Cloud Run |
+
+## Hot secrets (SM)
+
+| Secret | Why hot | Who reads |
+|---|---|---|
+| _(populate per project)_ | | |
+
+## DWD identities (if any)
+
+_(Service accounts using domain-wide delegation. Each row: SA, scopes, subject impersonated.)_
+
+## Security incident response
+
+1. Stop the bleeding — revoke the leaked artifact (key, token, file).
+2. Rotate the secret (Rule 12c).
+3. Audit: `gh api repos/eukrit/erpnext_thailand/contents/<path>` + `git log --all --diff-filter=A -- <path>`.
+4. If the secret was in history: `git filter-repo --invert-paths --path <file>` + force-push (record pre-purge SHA in `BUILD_LOG.md`).
+5. Cross-reference `COLLABORATORS.md` — was anyone offboarded recently? Revoke their access if not done.
+6. File a Rule 12 incident issue with template `secret-rotation.md`.
+
+## Offboarding checklist
+
+See `COLLABORATORS.md`.
+
+## Audit cadence
+
+- Daily: PR-time `secrets-auditor` (every PR)
+- Nightly: full-history trufflehog scan (workflow)
+- Weekly: stale-branch + stale-lock audits (Task Scheduler)
+- Quarterly: review this file + `COLLABORATORS.md` + IAM bindings on hot secrets

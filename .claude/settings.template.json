@@ -1,0 +1,43 @@
+{
+  "_doc": "Project-level Claude Code settings. Copied to .claude/settings.json by setup-v5.sh. Hooks here run AFTER the global ~/.claude/settings.json hooks. Cloud GCP auth is NOT a project hook: the claude.ai cloud environment's Setup script (eukrit/claude-code-cloud-env cloud-setup.sh, v0.3.0+) installs it machine-wide for every repo, so this file carries no GCP_SA_KEY_B64 hook.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c '[ -f scripts/check-branch-base.sh ] && bash scripts/check-branch-base.sh --format=hook; exit 0'",
+            "timeout": 30,
+            "statusMessage": "checking branch base freshness"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(./scripts/verify.sh:*)",
+      "Bash(./scripts/check-branch-base.sh:*)",
+      "Bash(./scripts/generate-hub-page.sh:*)",
+      "Bash(./scripts/generate-build-summary.sh:*)",
+      "Bash(./scripts/generate-architecture-page.sh:*)",
+      "Bash(./scripts/load-secrets-into-env.sh:*)",
+      "Bash(./scripts/worktree-spawn.sh:*)",
+      "Bash(./scripts/gitleaks-scan.sh:*)",
+      "Bash(./scripts/trufflehog-history-scan.sh:*)",
+      "Bash(./scripts/adc-doctor.sh:*)",
+      "Bash(gcloud secrets versions access:*)",
+      "Bash(gcloud secrets list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh issue view:*)",
+      "Read(./.claude/agents/**)",
+      "Read(./.claude/prompts/**)",
+      "Read(./PROJECT_INDEX.md)",
+      "Read(./.claude/PROGRESS.md)",
+      "Read(./BUILD_LOG.md)",
+      "Read(./CLAUDE.md)"
+    ]
+  }
+}

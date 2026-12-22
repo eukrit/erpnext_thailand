@@ -1,0 +1,11 @@
+{
+  "name": "goco-harness",
+  "description": "GO Corp Desktop-native Claude Code harness: session commands (/start, /ship, /verify, /audit-secrets, /hub, /onboard-gateway, /goal, /rca), the seven SOP sub-agents plus the cheap-model goal-checker, and the ponytail minimal-code skill. Lifecycle automation runs as commands, not local hooks (Desktop runs no hooks). Assumes a repo scaffolded from claude-template-v5 (scripts/ present).",
+  "version": "5.3.0",
+  "author": {
+    "name": "eukrit"
+  },
+  "homepage": "https://github.com/eukrit/claude-template-v5",
+  "repository": "https://github.com/eukrit/claude-template-v5",
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,175 @@
+name: Dependabot auto-merge
+
+# Enable auto-merge for Dependabot PRs so they merge as soon as the required CI
+# checks (verify / semgrep / trivy-fs / build-check) pass. That list is set by
+# scripts/apply-branch-protection.sh — keep it in sync.
+#
+# NO REPO SECRET IS NEEDED. The rev10 branch-protection baseline
+# (apply-branch-protection.sh, 2026-08-09) requires a PR but ZERO approvals —
+# the required checks are the gate — so the workflow's own GITHUB_TOKEN can turn
+# on auto-merge by itself. This workflow used to run every step on
+# secrets.DEPENDABOT_APPROVE_TOKEN, a code-owner PAT. Measured 2026-10-06, 53 of
+# 163 repos lack it (16 of the 17 in gocorp1). With it unset GH_TOKEN was empty,
+# and the job failed on every Dependabot PR with "gh: To use GitHub CLI in a
+# GitHub Actions workflow, set the GH_TOKEN environment variable" (seen in
+# tensile-marketing and go-documents). leka-projects has no repo secrets at all
+# and merges its Dependabot PRs with GITHUB_TOKEN.
+#
+# DEPENDABOT_APPROVE_TOKEN stays an OPTION, for a repo whose protection still
+# demands a code-owner review (GitHub Actions cannot supply one: its token is
+# refused on APPROVE, and a bot is never a code owner). When the secret is set,
+# the PAT approves the PR and enables auto-merge, as before. To provision it:
+# scripts/setup-dependabot-automerge.sh <owner>/<repo>, then declare it under
+# `github_actions_secrets` in secrets.manifest.json.
+#
+# Either way the repo must allow auto-merge (setup-dependabot-automerge.sh turns
+# that on). Without it the job warns, names that script, and leaves the PR for a
+# manual merge; it does not go red over setup a repo has not done. One side effect
+# of GITHUB_TOKEN: a merge it enables does not start `on: push` workflows on the
+# default branch (GitHub does not chain GITHUB_TOKEN events). The PR's own
+# checks have already run, and Cloud Build triggers, which are GitHub App
+# webhooks, still fire.
+#
+# Why pull_request_target: Dependabot-triggered `pull_request` runs get NO repo
+# secrets (GitHub security policy), so the optional PAT would be empty. The
+# `_target` variant runs in the base-repo context where secrets are available.
+# This job NEVER checks out or executes PR head code — it only calls the gh API
+# with hard-coded args — so pull_request_target carries no code-execution risk.
+#
+# Policy: auto-merge patch and minor updates only. A MAJOR is held for a human:
+# the job posts one notice and stops, leaving the PR open with no auto-merge. A
+# major is the update type whose breakage CI is least likely to catch, because a
+# changed API can still compile and still pass the tests a repo happens to have.
+# Measured on eukrit/grand-stone-website (v0.22.1, 2026-12): google-auth-library
+# 9 -> 11 changed what the `Headers` in getRequestHeaders()'s return type resolves
+# to, and the bump was stopped only because that break happened to surface as a
+# type error. The same shape of change that compiled would have reached a
+# production auth path unreviewed and unmerged by anyone. Majors are still
+# PROPOSED -- the visibility is the point -- just not merged unattended.
+#
+# Merges of patch/minor are gated by
+# the base branch's required status checks, so a bump that breaks CI won't land
+# -- and this job ENFORCES that there are some (issue #71). With none, `gh pr
+# merge --auto` does not wait for anything: on eukrit/areda-italy (2026-10-25)
+# it merged nine Dependabot PRs within minutes of opening, unreviewed, and four
+# of them redeployed production. So the job reads the required checks first and,
+# when there are none or the read fails, warns and leaves the PR for a human.
+# Since v7.0.0 dependabot.yml also sets a 7-day `cooldown`, so no release is
+# proposed (let alone merged) in its first week, the window in which a hijacked
+# release is usually caught and yanked.
+#
+# zizmor (workflow-audit.yml) flags pull_request_target as dangerous-triggers on
+# sight; the inline ignore below is the reviewed exception, for the reason in
+# "Why pull_request_target". If this job ever gains an actions/checkout of the
+# PR head, delete the ignore: that is the case the audit exists to catch.
+
+on:
+  pull_request_target:  # zizmor: ignore[dangerous-triggers] -- no PR-head checkout; gh API calls only
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    # The PR's AUTHOR, not github.actor: the actor is whoever triggered this run,
+    # and on `synchronize` that can be a human pushing to Dependabot's branch
+    # while the actor check still reads true for a re-run (zizmor bot-conditions).
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    env:
+      # A secret cannot be tested in a step's `if:`; a job-level env value can.
+      HAS_APPROVE_TOKEN: ${{ secrets.DEPENDABOT_APPROVE_TOKEN != '' }}
+    steps:
+      - name: Fetch Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98  # v3.1.0
+
+      # A major goes no further. Deliberately placed BEFORE the approve step, so a
+      # held PR is not also carrying a code-owner approval that implies review.
+      - name: Hold majors for a human
+        if: steps.meta.outputs.update-type == 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          ACTION: ${{ github.event.action }}
+          DEP: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          echo "::notice::Major update ($DEP) -- not auto-merging. Left open for review."
+          # Comment once, on `opened`. Every later `synchronize` would repeat it.
+          if [ "$ACTION" = opened ]; then
+            gh pr comment "$PR_URL" --body \
+              'Held: this is a **major** update, so auto-merge is not enabled (see the policy comment in `.github/workflows/dependabot-auto-merge.yml`). Review and merge it by hand, or close it. Patch and minor updates still merge themselves once CI is green.' \
+              || echo "::warning::could not post the hold notice; the PR is still held"
+          fi
+
+      # A dead PAT must not stop the job. The SM secret github-dependabot-approve-token
+      # was a fine-grained PAT minted 2026-07-14, and it went dead on 2026-10-12, 90
+      # days later. From then on every repo carrying it failed here with "HTTP 401:
+      # Bad credentials", the job stopped, and no Dependabot PR got auto-merge
+      # (measured 2026-10-31: 122 of 178 repos still carried the secret). Now a 401
+      # is a warning, `pat_ok` stays false, and the next step falls back to
+      # GITHUB_TOKEN. Any other error still fails the job.
+      - name: Approve (only when the optional code-owner PAT is configured)
+        id: approve
+        if: env.HAS_APPROVE_TOKEN == 'true' && steps.meta.outputs.update-type != 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_APPROVE_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          rc=0; out="$(gh pr review --approve "$PR_URL" 2>&1)" || rc=$?
+          printf '%s\n' "$out"
+          if [ "$rc" = 0 ]; then
+            echo "pat_ok=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$out" in
+            *"HTTP 401"*|*"Bad credentials"*)
+              echo "::warning::DEPENDABOT_APPROVE_TOKEN on $REPO is rejected by GitHub (401), so this PR is not approved and auto-merge falls back to GITHUB_TOKEN. If branch protection requires a review, the PR waits for a human. Fix: store a new PAT in SM github-dependabot-approve-token and re-run scripts/setup-dependabot-automerge.sh $REPO, or delete the repo secret where no review is required."
+              echo "pat_ok=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *) exit "$rc" ;;
+          esac
+
+      - name: Enable auto-merge (squash; merges when required checks pass)
+        if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        env:
+          # The PAT only when it just worked; otherwise (no secret, or a dead one) GITHUB_TOKEN.
+          GH_TOKEN: ${{ steps.approve.outputs.pat_ok == 'true' && secrets.DEPENDABOT_APPROVE_TOKEN || secrets.GITHUB_TOKEN }}
+          PAT_OK: ${{ steps.approve.outputs.pat_ok }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          echo "Enabling auto-merge for $PR_URL (update-type: ${UPDATE_TYPE:-unknown}; token: $([ "$PAT_OK" = true ] && echo approve-PAT || echo GITHUB_TOKEN))"
+          # Workspace Rule 5: auto-merge needs >=1 required status check, read
+          # successfully. `branches/<base>` (not `/protection`, which needs admin
+          # and 403s for GITHUB_TOKEN) carries protection.required_status_checks.
+          # Empty, absent or unreadable all mean "nothing would gate this merge".
+          n="$(gh api "repos/$REPO/branches/$BASE_REF" \
+                -q '([.protection.required_status_checks.contexts[]?] + [.protection.required_status_checks.checks[]?.context]) | unique | length' 2>/dev/null)" || n=""
+          case "$n" in
+            ''|*[!0-9]*|0)
+              echo "::warning::$BASE_REF on $REPO has no readable required status checks (got '${n:-a failed read}'), so nothing would gate this merge. Leaving $PR_URL for a manual merge. Fix: scripts/apply-branch-protection.sh $REPO with REQUIRED_CHECKS set."
+              exit 0 ;;
+          esac
+          echo "$BASE_REF requires $n status check(s); auto-merge will wait for them."
+          # A repo that has not enabled auto-merge answers, every time:
+          #   GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)
+          # That is setup the repo has not done, not a failed check, so it is a
+          # warning naming the one-time fix and the PR waits for a human. Measured
+          # 2026-10-06: 18 of the 20 repos running this workflow without the PAT
+          # had allow_auto_merge=false. Any OTHER error still fails the job.
+          rc=0; out="$(gh pr merge --auto --squash "$PR_URL" 2>&1)" || rc=$?
+          printf '%s\n' "$out"
+          if [ "$rc" != 0 ]; then
+            case "$out" in
+              *"Auto merge is not allowed for this repository"*)
+                echo "::warning::Auto-merge is not enabled on ${{ github.repository }}, so this PR is left for a manual merge. Enable it once: scripts/setup-dependabot-automerge.sh ${{ github.repository }}"
+                ;;
+              *) exit "$rc" ;;
+            esac
+          fi

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="goco-document 1.2.1">
+<title>Reference document kit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* GOCO document house style v1.1.0 — canonical: go-access-gateway scripts/lib/goco_document.py */
+:root {
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --ink: #17212b;
+  --ink-2: #44525f;
+  --ink-3: #6b7885;
+  --rule: #d9e0e6;
+  --accent: #1d5f86;
+  --accent-soft: #dcebf4;
+  --ok: #2c7a4b;  --ok-bg: #e2f2e8;
+  --warn: #8a5a00; --warn-bg: #fbefd6;
+  --hi: #a33a2b;  --hi-bg: #f8e3df;
+  --none: #4a5a68; --none-bg: #e7ecf0;
+  --code-bg: #eef2f5;
+  --f-display: "IBM Plex Sans Condensed", "IBM Plex Sans Thai", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", "IBM Plex Sans Thai", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f151b; --surface: #161e26; --ink: #e3e9ee; --ink-2: #b2bec8; --ink-3: #8795a2; --rule: #2a3540;
+  --accent: #8cc3e6; --accent-soft: #1b3445;
+  --ok: #7fd3a0; --ok-bg: #173527; --warn: #f0c46a; --warn-bg: #3a2e12; --hi: #f29a8b; --hi-bg: #3d1f1a; --none: #b2bec8; --none-bg: #24303a;
+  --code-bg: #1b252e; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body); }
+.wrap { max-width: 1280px; margin: 0 auto; padding-inline: 20px; padding-block: 32px 72px; display: grid; gap: 40px; }
+.topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--rule); padding-bottom: 14px; font-size: 12.5px; }
+.brand-mark { font: 600 13px/1 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+.brand-mark:hover { color: var(--accent); }
+.prose { max-width: 82ch; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.18; }
+h1 { font-size: clamp(28px, 4vw, 39px); font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 24px; font-weight: 600; }
+h3 { font-size: 17.5px; font-weight: 600; }
+p { margin: 0; }
+ul, ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.stack { display: grid; gap: 14px; }
+.eyebrow { font: 500 12px/1.4 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.dek { font-size: 16.5px; color: var(--ink-2); }
+.meta { font-size: 13px; color: var(--ink-3); }
+.callout { background: var(--hi-bg); border-left: 4px solid var(--hi); padding: 14px 18px; border-radius: 6px; font-size: 14px; color: var(--ink-2); }
+.callout strong { color: var(--ink); }
+.callout-info { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 6px; font-size: 13.5px; color: var(--ink-2); }
+.callout-ok { background: var(--ok-bg); border-left: 4px solid var(--ok); padding: 12px 16px; border-radius: 6px; font-size: 13.5px; color: var(--ink-2); }
+.callout-warn { background: var(--warn-bg); border-left: 4px solid var(--warn); padding: 12px 16px; border-radius: 6px; font-size: 13.5px; color: var(--ink-2); }
+a { color: var(--accent); text-underline-offset: 2px; }
+code, .mono-sm { font-family: var(--f-mono); font-size: 0.85em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 12.5px/1.5 var(--f-mono); margin: 0; }
+pre code { background: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.fig { background: var(--surface); padding: 18px 20px; display: grid; gap: 6px; align-content: start; }
+.fig b { font: 600 27px/1.08 var(--f-display); font-variant-numeric: tabular-nums; }
+.fig span { font-size: 13px; color: var(--ink-2); }
+.fig.lead b { color: var(--accent); }
+
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+.card-box { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; }
+.card-box p { color: var(--ink-2); font-size: 13.8px; }
+
+.tag { display: inline-block; font: 600 10.5px/1.1 var(--f-mono); padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 4px; }
+.tag-m { background: var(--ok-bg); color: var(--ok); }
+.tag-e { background: var(--warn-bg); color: var(--warn); }
+.tag-mix { background: var(--accent-soft); color: var(--accent); }
+
+.chip { display: inline-block; font: 600 11px/1.2 var(--f-mono); padding: 3px 7px; border-radius: 4px; }
+.chip-ok { background: var(--ok-bg); color: var(--ok); }
+.chip-warn { background: var(--warn-bg); color: var(--warn); }
+.chip-hi { background: var(--hi-bg); color: var(--hi); }
+.chip-none { background: var(--none-bg); color: var(--none); }
+.chip-info { background: var(--accent-soft); color: var(--accent); }
+
+.bar-row { display: grid; gap: 4px; }
+.bar-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; align-items: baseline; }
+.bar-track { height: 14px; border-radius: 4px; overflow: hidden; background: var(--code-bg); display: flex; }
+.bar-seg { height: 100%; border-radius: 4px; }
+
+.toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.filter-btn { font: 500 12.5px var(--f-body); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.filter-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+
+.tablebox { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.4px; }
+.tablebox.wide table { min-width: 960px; }
+thead th { font: 600 12px/1.3 var(--f-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 12px 11px; border-bottom: 1px solid var(--rule); }
+thead th.num { text-align: right; }
+tbody td { padding: 11px; vertical-align: top; border-top: 1px solid var(--rule); color: var(--ink-2); }
+tbody td.num { text-align: right; white-space: nowrap; }
+.svc { font-weight: 600; color: var(--ink); min-width: 205px; }
+.repo { display: block; font: 400 11.5px var(--f-mono); color: var(--ink-3); margin-top: 4px; }
+.basis { font-size: 12.6px; color: var(--ink-3); margin-top: 5px; line-height: 1.45; }
+
+details { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; }
+details > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; }
+details ul { margin: 10px 0 0; font-size: 13px; color: var(--ink-2); }
+
+footer { font-size: 12.5px; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+/* Typeface lock: a GOCO page uses the IBM Plex families only, whatever a generator's extra CSS or a
+   wrapped legacy page asks for. Mono for code and the template's mono labels (add .goco-mono to opt
+   other text in); Condensed for headings, table heads and figures (.goco-display to opt in). */
+.wrap, .wrap * { font-family: var(--f-body) !important; }
+.wrap :is(h1, h2, h3, h4, h5, h6, th, legend, .fig b, .goco-display) { font-family: var(--f-display) !important; }
+.wrap :is(code, pre, kbd, samp, tt, var, .mono, .mono-sm, [class*="mono"], .goco-mono, .brand-mark, .eyebrow, .tag, .chip, .repo),
+.wrap :is(code, pre, kbd, samp, tt, var, .mono, .mono-sm, [class*="mono"], .goco-mono) * { font-family: var(--f-mono) !important; }
+.wrap :is(button, input, select, textarea, option) { font-size: inherit; }
+@media print {
+  :root { --bg: #ffffff; --surface: #ffffff; --ink: #111111; --ink-2: #333333; --ink-3: #555555; --rule: #cccccc; }
+  .toolbar { display: none; }
+  .wrap { max-width: none; padding-block: 0; gap: 28px; }
+  .card-box, .fig, tr, .callout, .callout-info { break-inside: avoid; }
+  details { border: 0; padding: 0; }
+  details > :not(summary) { display: block; }
+  a { color: inherit; }
+}
+/* /goco-document */
+
+  /* Finding cards: photograph left, definitions right. */
+  .card { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 0;
+          background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--hi);
+          border-radius: 8px; overflow: hidden; }
+  .card > figure { margin: 0; background: var(--bg); }
+  .card > figure img { display: block; width: 100%; height: 100%; min-height: 200px; object-fit: cover; }
+  .card .body { padding: 16px 20px; min-width: 0; }
+  .card-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .card-head .ref { font-weight: 700; color: var(--ink-3); font-size: 13px; }
+  .card h3 { margin: 4px 0 10px; }
+  .card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+  .card dt { font-weight: 700; color: var(--accent); }
+  .card dd { margin: 0; }
+  .card .action { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 0; }
+  .gallery img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px;
+                 border: 1px solid var(--rule); }
+  blockquote { margin: 0; padding: 12px 16px; background: var(--surface);
+               border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; }
+  @media (max-width: 640px) { .card { grid-template-columns: 1fr; } }
+
+  /* ===================== KIT -- copy from here ===================== */
+
+  /* Click-to-zoom. Card photographs, gallery photographs and any img.zoomable
+     open full-size. Tab to a photo, Enter or Space opens, Escape or a click
+     outside closes; focus returns to the photo. The caption is the image's alt
+     text, so write alt text a reader can use. Hidden in print. */
+  .card > figure img, .gallery img, img.zoomable { cursor: zoom-in; }
+  .card > figure img:focus-visible, .gallery img:focus-visible, img.zoomable:focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 2px; }
+  .lbx { position: fixed; inset: 0; z-index: 999; background: rgba(15,18,24,0.92);
+         display: none; align-items: center; justify-content: center; padding: 24px; }
+  .lbx[open] { display: flex; }
+  .lbx img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px;
+             box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+  .lbx .cap { position: absolute; left: 24px; right: 24px; bottom: 16px; margin: 0;
+              color: #fff; text-align: center; font-size: 14px; }
+  .lbx .x { position: absolute; top: 14px; right: 18px; width: 40px; height: 40px; border: 0;
+            border-radius: 999px; background: rgba(255,255,255,0.16); color: #fff;
+            font-size: 22px; line-height: 1; cursor: pointer; }
+  .lbx .x:hover { background: rgba(255,255,255,0.28); }
+
+  /* Print -- A4.
+     1. Cards: two failures pull opposite ways, so the rule is split. Measured on
+        real reports before settling on it.
+        - A card that fits on a page stays whole. Letting every card split made
+          grid cards start at the foot of a page with all their content moved
+          on, leaving an EMPTY CARD FRAME (up to 16 pages in one report).
+        - A card that can outgrow a page -- it holds a table or a gallery, or is
+          marked class="long" -- may split. Keeping it whole cannot be honoured,
+          and the engine answers with a BLANK PAGE. In print it also stacks its
+          photo above its text: a split grid row leaves a heading stranded and
+          an empty photo column running onto the next page, a split block does
+          not. Its parts are still held together.
+        If a card with neither is still taller than a page, add class="long".
+     2. Never strand a lead-in: a heading, a term, or a paragraph that introduces
+        a quote or table stays with what follows it.
+     3. A short table stays whole; a long one (class="long") splits between rows
+        and repeats its header.
+     4. Colour is forced through, and the page is light whatever the screen theme. */
+  @page { size: A4; margin: 14mm 12mm 16mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #fff; }
+    .wrap { max-width: none; padding: 0; }
+    .lbx { display: none !important; }
+    /* Chrome does not honour break-after/break-before between grid items, so the
+       document's grid stacks are laid out as blocks on paper. Without this a heading
+       or lead-in is stranded at the foot of a page. */
+    section > .prose { break-inside: avoid; }
+    .stack, .wrap { display: block; }
+    .stack > * + * { margin-top: 14px; }
+    .wrap > * + * { margin-top: 28px; }
+    h1, h2, h3, .card-head, dt, p:has(+ blockquote), p:has(+ table), p:has(+ .tablebox), section > .prose:has(+ .tablebox), section > .prose:has(+ .card) { break-after: avoid; }
+    blockquote, figure, table:not(.long), .card-head, dt, dd, .action, .gallery img { break-inside: avoid; }
+    h1, h2, h3, h4 { break-inside: avoid; }
+    .card { break-inside: avoid; }
+    .card.long, .card:has(table, .gallery) { break-inside: auto; display: block; }
+    .card.long > figure, .card:has(table, .gallery) > figure { break-after: avoid; }
+    .card.long > figure img, .card:has(table, .gallery) > figure img { width: 100%; height: auto; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    .card > figure img { min-height: 0; max-height: 62mm; object-fit: contain; }
+  }
+
+  /* ===================== KIT -- copy to here ======================= */
+</style>
+<!--
+  REFERENCE DOCUMENT KIT -- print rules and click-to-zoom photographs.
+  GENERATED by scripts/render-reference-document-kit.py in the GOCO document style. Do not edit by hand.
+
+  This is the "reference pattern" scripts/export-doc-pdf.sh points to. It is a
+  working page, not documentation about one: open it in a browser to try the
+  lightbox, and run ./scripts/export-doc-pdf.sh on it to see the print rules hold.
+
+  To use it, copy the KIT blocks (the <style> rules and the lightbox markup + script
+  before </body>) into your own generated page. Everything is inline on purpose: a
+  page shared by email passcode through the gateway opens ONE page, so a separate
+  kit.css or kit.js would be one more file to grant, and forgetting it fails silently.
+  A page built with goco_document.render_document passes the CSS as extra_css and
+  the markup + script as scripts=.
+
+  Origin: built for leka-standards customer inspection reports (v1.27.0-v1.28.0),
+  where whole-card break-inside:avoid cost a real report two blank A4 pages.
+-->
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="topbar" aria-label="Classification and navigation">
+    <a class="brand-mark" href="https://goco.bz" target="_blank" rel="noopener">GO Corporation</a>
+    <span class="meta">Visibility: <code>admin</code></span>
+  </nav>
+
+  <header class="stack prose">
+    <div class="eyebrow">repo-template · Reference kit</div>
+    <h1>Reference document kit</h1>
+    <p class="dek">Print rules and click-to-zoom photographs, in one page you can copy from.</p>
+    </header>
+
+  <section class="stack">
+    <div class="prose stack">
+      <h2>What this page demonstrates</h2>
+    </div>
+    <p>Every pattern below is here because it has broken a real document. Export this page with
+    <code>./scripts/export-doc-pdf.sh docs/documents/reference-document-kit.html</code> and every page
+    of the PDF should hold together: no heading at the foot of a page, no quote split in two, no
+    blank page before the tall card, and no empty card frame at the foot of a page.</p>
+    <p>A lead-in like the one ending this paragraph is the classic stranding case. It must travel
+    with the quotation it introduces:</p>
+    <blockquote>Quoted wording goes in a blockquote, never in an ordinary paragraph, so it can be
+    kept whole across a page break and is visibly the other party's words rather than ours.</blockquote>
+    <p>A short table stays in one piece:</p>
+        <div class="tablebox">
+      <table>
+        <thead><tr><th>Pattern</th><th>Rule</th><th>Why</th></tr></thead>
+        <tbody><tr><td class="svc">Short card</td><td>Stays whole</td><td>Letting it split leaves an empty card frame at the page foot</td></tr><tr><td class="svc">Tall card</td><td>Has a table or gallery, or <code>class="long"</code>: may split, parts whole</td><td>Keeping it whole leaves a blank page before it</td></tr><tr><td class="svc">Lead-in paragraph</td><td>No break after it</td><td>A colon at the foot of a page reads as a missing sentence</td></tr><tr><td class="svc">Long table</td><td><code>class="long"</code>: split between rows, repeat the header</td><td>A table taller than a page cannot stay whole</td></tr><tr><td class="svc">Photographs</td><td>Zoom on click; hidden overlay in print</td><td>Readers need the detail; paper does not need the overlay</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="stack">
+    <div class="prose stack">
+      <h2>Findings</h2>
+    </div>
+    <article class="card">
+      <figure><img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23dfe4ec'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EPhotograph 1%3C/text%3E%3C/svg%3E" alt="Placeholder photograph for a short finding card"></figure>
+      <div class="body">
+        <div class="card-head"><span class="ref">F-01</span></div>
+        <h3>A short card stays together without being told to</h3>
+        <dl>
+          <dt>Found</dt><dd>A card shorter than the page fits on it, so the parts rule never has to act.</dd>
+          <dt>Rule</dt><dd>Its heading, each definition and its action are each kept whole.</dd>
+        </dl>
+        <p class="action"><b>Action:</b> nothing &mdash; this is the normal case.</p>
+      </div>
+    </article>
+    <article class="card">
+      <figure><img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23e7e1d6'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EPhotograph 2%3C/text%3E%3C/svg%3E" alt="Placeholder photograph for a tall finding card"></figure>
+      <div class="body">
+        <div class="card-head"><span class="ref">F-02</span></div>
+        <h3>A tall card splits cleanly instead of leaving a blank page</h3>
+        <dl>
+          <dt>Found</dt><dd>This card carries a gallery and long text, so it is taller than an A4 text
+          column. With <code>break-inside: avoid</code> on the whole card, the print engine cannot keep it
+          together, so it moves the card to a fresh page and leaves the page before it empty.</dd>
+          <dt>Rule</dt><dd>Because it holds a gallery, the card is allowed to break. Its heading, each
+          term, each definition, each photograph and its action are not &mdash; so the split lands between two
+          whole parts. A card without a table or gallery stays whole instead: letting every card split
+          leaves an empty card frame wherever one starts too near the foot of a page.</dd>
+          <dt>Evidence</dt><dd>A customer inspection report lost two A4 pages to exactly this before the
+          rule changed. Its table of openings and its product proposal were the two tall cards.</dd>
+          <dt>Check</dt><dd>After exporting, look for a page with no text and no image &mdash; that is a blank
+          page (counting dark pixels instead flags any light page holding a short table or a footer). Then
+          look at the last card on each page: a card-coloured box with nothing in it is an empty frame.</dd>
+        </dl>
+        <div class="gallery">
+          <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23d6e2dc'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery A%3C/text%3E%3C/svg%3E" alt="Gallery placeholder A">
+          <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23dcd8e8'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery B%3C/text%3E%3C/svg%3E" alt="Gallery placeholder B">
+          <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23e8dcd8'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery C%3C/text%3E%3C/svg%3E" alt="Gallery placeholder C">
+          <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23dfe8d8'/%3E%3Ctext x='400' y='310' font-family='sans-serif' font-size='36' fill='%235b6470' text-anchor='middle'%3EGallery D%3C/text%3E%3C/svg%3E" alt="Gallery placeholder D">
+        </div>
+        <p class="action"><b>Action:</b> copy the KIT blocks into any page that carries photographs or
+        tall cards, and export it before sending.</p>
+      </div>
+    </article>
+  </section>
+  <section class="stack">
+    <div class="prose stack">
+      <h2>A long table</h2>
+      <p>A table that cannot fit on one page gets <code>class="long"</code>: it breaks between rows and repeats its header on the next page.</p>
+    </div>
+    <div class="tablebox">
+      <table class="long">
+        <thead><tr><th>#</th><th>Item</th><th>Note</th></tr></thead>
+        <tbody><tr><td class="svc">1</td><td>Row</td><td>Rows never split internally.</td></tr><tr><td class="svc">2</td><td>Row</td><td>The header row repeats after a page break.</td></tr><tr><td class="svc">3</td><td>Row</td><td>Only a table marked long is allowed to break at all.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <footer>
+    <span><a href="https://goco.bz" target="_blank" rel="noopener">GO Corporation Co., Ltd.</a> &middot; <code>repo-template</code> &middot; Reference kit</span>
+    <span>Generator: <code>scripts/render-reference-document-kit.py</code> &middot; goco-document 1.2.1</span>
+  </footer>
+
+</div>
+<!-- ===================== KIT -- copy from here (markup + script) ===================== -->
+<div class="lbx" id="lbx" role="dialog" aria-modal="true" aria-label="Enlarged photograph">
+  <button class="x" type="button" aria-label="Close">&times;</button>
+  <img alt="">
+  <p class="cap"></p>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('lbx');
+  var big = box.querySelector('img');
+  var cap = box.querySelector('.cap');
+  var last = null;
+
+  function open(src, alt, from) {
+    big.src = src; big.alt = alt || '';
+    cap.textContent = alt || '';
+    box.setAttribute('open', '');
+    last = from;
+    box.querySelector('.x').focus();
+  }
+  function close() {
+    box.removeAttribute('open');
+    big.removeAttribute('src');          /* not src='' -- that re-requests the page */
+    if (last) { last.focus(); last = null; }
+  }
+
+  document.querySelectorAll('.card > figure img, .gallery img, img.zoomable').forEach(function (img) {
+    img.tabIndex = 0;
+    img.addEventListener('click', function () { open(img.src, img.alt, img); });
+    img.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img.src, img.alt, img); }
+    });
+  });
+
+  box.addEventListener('click', function (e) {
+    if (e.target === box || e.target.classList.contains('x')) { close(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && box.hasAttribute('open')) { close(); }
+  });
+})();
+</script>
+<!-- ===================== KIT -- copy to here ======================= -->
+</body>
+</html>

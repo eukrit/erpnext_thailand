@@ -1,0 +1,29 @@
+# .claude/PROGRESS.md — erpnext_thailand
+
+Session continuity. Local, gitignored. Read at session start (Rule 6).
+
+## Current state
+
+- **Version:** see `BUILD_LOG.md` (top entry)
+- **Default branch:** `main`
+- **Last touched:** 2026-12-22
+
+## Recent sessions
+
+_(Append at end of each session. Keep last 5.)_
+
+## Open tasks
+
+_(Carryover from last session. Move to `BUILD_LOG.md` when done.)_
+
+## Attempt log
+
+_(One line per meaningful attempt, **including failures** — a failed run is data
+the next session should not re-derive. `/goal` appends every verdict here.
+Newest first; keep last 10.)_
+
+_Format: `YYYY-MM-DD — <goal> — DONE|NOT-DONE — <one-line evidence/why>`_
+
+## Last touched files
+
+_(Surfaced by SessionStart hook from `git log --since=2.days HEAD --name-only`.)_
