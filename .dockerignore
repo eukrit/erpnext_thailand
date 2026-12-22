@@ -1,0 +1,26 @@
+# Keep git history, credentials, generated docs, and test fixtures out of Docker
+# build contexts and published images (Rules 12 & 14).
+.git
+.github
+.claude
+.template
+credentials
+.env
+.env.*
+!.env.public
+ai-agents-go-*.json
+client_secret_*.json
+*_tokens.json
+*-tokens.json
+docs/*
+!docs/hub.live.html
+tests
+/*.md
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.venv
+venv
+node_modules
+verify-report.json
+verify-report.txt

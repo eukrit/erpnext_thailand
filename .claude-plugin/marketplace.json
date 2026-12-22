@@ -1,0 +1,17 @@
+{
+  "name": "goco-harness",
+  "owner": {
+    "name": "eukrit"
+  },
+  "plugins": [
+    {
+      "name": "goco-harness",
+      "source": "./plugins/goco-harness",
+      "description": "GO Corp Desktop-native Claude Code harness: /start /ship /verify /audit-secrets /hub /onboard-gateway /goal /rca, the SOP sub-agents + goal-checker, and the ponytail skill. Built from .claude/ via scripts/build-plugin.sh.",
+      "version": "5.3.0",
+      "author": {
+        "name": "eukrit"
+      }
+    }
+  ]
+}

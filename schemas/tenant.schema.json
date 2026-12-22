@@ -1,0 +1,316 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:enterprise-ai-os:schema:tenant:1.0.0",
+  "title": "Enterprise AI-OS Tenant Configuration (tenant.json)",
+  "description": "Zero-GO-default tenant contract externalizing all 8+ single-tenant literals into sys-control/tenant.json (Rules 22, 60, 62, 63, 64).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "legal_name",
+    "gcp_project_id",
+    "gcp_region",
+    "runtime_service_account",
+    "github_org",
+    "gateway_base_url",
+    "identity_and_workspace",
+    "chat_bus",
+    "accounting_and_books",
+    "mdm_and_stores",
+    "security_and_cartridges"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}$"
+    },
+    "legal_name": {
+      "type": "object",
+      "required": ["en", "th", "tax_id", "hq_delivery_address"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "string", "minLength": 2 },
+        "th": { "type": "string", "minLength": 2 },
+        "tax_id": { "type": "string", "pattern": "^[0-9]{13}$" },
+        "hq_delivery_address": { "type": "string", "minLength": 5 },
+        "hq_delivery_address_th": { "type": "string", "minLength": 5 }
+      }
+    },
+    "gcp_project_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{4,29}$"
+    },
+    "gcp_region": {
+      "type": "string",
+      "pattern": "^[a-z]+-[a-z]+[0-9]+$"
+    },
+    "runtime_service_account": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{2,29}@[a-z][a-z0-9-]{4,29}\\.iam\\.gserviceaccount\\.com$"
+    },
+    "github_org": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}$"
+    },
+    "gateway_base_url": {
+      "type": "string",
+      "pattern": "^https://[a-z0-9.-]+(?:/[a-z0-9._/-]*)?$"
+    },
+    "identity_and_workspace": {
+      "type": "object",
+      "required": [
+        "primary_domain",
+        "idp_provider",
+        "owner_principals",
+        "offboarding_sla_minutes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "primary_domain": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$"
+        },
+        "idp_provider": {
+          "type": "string",
+          "enum": ["google_workspace", "microsoft_entra"]
+        },
+        "owner_principals": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+          }
+        },
+        "offboarding_sla_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        }
+      }
+    },
+    "chat_bus": {
+      "type": "object",
+      "required": [
+        "platform",
+        "admin_channel",
+        "sessions_channel",
+        "ai_studio_channel"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": ["buzz", "slack", "microsoft_teams"]
+        },
+        "admin_channel": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+        },
+        "sessions_channel": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+        },
+        "ai_studio_channel": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+        },
+        "channel_naming_mode": {
+          "type": "string",
+          "enum": ["enforce"]
+        },
+        "outbound_content_mode": {
+          "type": "string",
+          "enum": ["enforce"]
+        }
+      }
+    },
+    "accounting_and_books": {
+      "type": "object",
+      "required": [
+        "erp_engine",
+        "base_currency",
+        "closed_books_through",
+        "vat_rate",
+        "pricing_default_material_buffer",
+        "prelim_buffer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "erp_engine": {
+          "type": "string",
+          "enum": ["erpnext_v16", "peak", "xero"]
+        },
+        "base_currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "closed_books_through": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "vat_rate": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.3
+        },
+        "pricing_default_material_buffer": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 2.0
+        },
+        "prelim_buffer": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 2.0
+        }
+      }
+    },
+    "mdm_and_stores": {
+      "type": "object",
+      "required": [
+        "ulid_namespace",
+        "firestore_databases",
+        "cloud_sql_postgres",
+        "bigquery_datasets"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ulid_namespace": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{1,15}$"
+        },
+        "firestore_databases": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{2,40}$"
+          }
+        },
+        "cloud_sql_postgres": {
+          "type": "object",
+          "required": ["instance_name", "databases"],
+          "additionalProperties": false,
+          "properties": {
+            "instance_name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{2,50}$"
+            },
+            "databases": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,40}$"
+              }
+            },
+            "pitr_enabled": { "type": "boolean" },
+            "ha_enabled": { "type": "boolean" }
+          }
+        },
+        "bigquery_datasets": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,40}$"
+          }
+        },
+        "gcs_buckets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{2,62}$"
+          }
+        }
+      }
+    },
+    "security_and_cartridges": {
+      "type": "object",
+      "required": [
+        "device_trust_mode",
+        "admin_idle_timeout_seconds",
+        "work_profile_required",
+        "compliance_cartridges",
+        "watchlist_profile"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "device_trust_mode": {
+          "type": "string",
+          "enum": ["enforce"]
+        },
+        "admin_idle_timeout_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 900
+        },
+        "work_profile_required": {
+          "type": "boolean",
+          "const": true
+        },
+        "passkey_required": {
+          "type": "boolean"
+        },
+        "public_login_blocked": {
+          "type": "boolean"
+        },
+        "compliance_cartridges": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "thai-sme-core",
+              "cartridge-iso9001-haccp",
+              "cartridge-listed-itgc"
+            ]
+          }
+        },
+        "watchlist_profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+        }
+      }
+    },
+    "billing_plan": {
+      "type": "object",
+      "required": ["model", "plan_tier"],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "enum": ["model_a", "model_b"]
+        },
+        "plan_tier": {
+          "type": "string",
+          "enum": ["core", "growth", "enterprise"]
+        },
+        "monthly_work_unit_quota": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

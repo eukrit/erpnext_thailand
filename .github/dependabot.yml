@@ -1,3 +1,24 @@
+# Dependabot — dependency (SCA) update + security-alert automation.
+# Free on private repos (does NOT need GitHub Advanced Security).
+# GitLab parity: "Dependency Scanning". Opens grouped PRs weekly + auto-PRs
+# for any dependency with a published security advisory.
+#
+# DO NOT declare an ecosystem this repo has no manifest for. Dependabot does
+# NOT skip it — the updater hard-fails with
+#   dependency_file_not_found: {"message": "No files found in /"}
+# and the weekly "Dependabot Updates" check goes red until the block is gone.
+#
+# This IS the live config. It was installed from claude-template-v6's
+# .github/dependabot.yml.example and trimmed by
+# scripts/prune-dependabot-ecosystems.sh to the manifests this repo has. The
+# pruner only REMOVES blocks: if the repo gains a manifest later (say a
+# pyproject.toml in a node repo), copy the matching block back in by hand.
+# COOLDOWN (v7.0.0). Every ecosystem waits 7 days after a release before
+# proposing it. dependabot-auto-merge.yml merges what Dependabot proposes once
+# CI is green, so without this a hijacked release could land within the hour;
+# the first week is when such releases are usually caught and yanked. Security
+# updates for a published advisory are not delayed by cooldown.
+# tests/security-pipeline-test.sh fails on an ecosystem block without it.
 version: 2
 updates:
   # Keep actions used in .github/workflows up to date
@@ -13,3 +34,37 @@ updates:
       github-actions:
         patterns:
           - "*"
+    cooldown:
+      default-days: 7
+
+  # Python (requirements.txt / pyproject.toml)
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      pip-minor-patch:
+        update-types: [minor, patch]
+
+  # Base images in any Dockerfile
+  #
+  # `node` majors are held, matching the node:24-alpine pin in the scaffolded
+  # Dockerfile (24 is the Active LTS; 26 is Current until Oct 2026). Scaffolds also
+  # inherit dependabot-auto-merge.yml, which merges ALL update types including major,
+  # so without this the pin would be undone unattended on the first Monday run.
+  # Patch/minor still flow — `24-alpine` is a floating tag, so security rebuilds
+  # arrive without a version bump. Drop or raise this once 26 is LTS.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]

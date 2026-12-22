@@ -1,0 +1,45 @@
+{
+  "_doc": "Rule 13/14: Hub Page generator config. Read by scripts/generate-hub-page.sh. Key names here MUST match what that script parses — LIVE_URL_BASE at top level, everything else under `hub`. scripts/check-hub-config.sh enforces that; do not invent new keys without teaching the generator to read them.",
+  "project": "erpnext_thailand",
+  "project_mode": "data-store",
+  "_doc_project_mode": "deployable | scripts-only | data-store. Stamped by setup-v5.sh --mode; data-store is the default because a freshly scaffolded repo has no Cloud Run service yet, and a config that claims one is a claim nobody has checked. gateway.kind is DERIVED from this, not set independently. /onboard-gateway flips both to deployable/cloud_run at the first real deploy. scripts-only enables --strict-history on secrets-auditor.",
+  "title": "erpnext_thailand",
+  "GATEWAY_URL": "https://gateway.goco.bz",
+  "LIVE_URL_BASE": "https://gateway.goco.bz/erpnext_thailand",
+  "gateway": {
+    "project_id": "erpnext_thailand",
+    "kind": "gcs_bucket"
+  },
+  "hub": {
+    "live": {
+      "enabled": false,
+      "_doc": "Generates docs/hub.live.html (absolute gateway URLs), served at <LIVE_URL_BASE>/hub. Stays false until a Cloud Run service actually serves /hub — a live hub for a service that does not exist is a page of dead links. `/onboard-gateway` flips it to true as part of Rule 14 wire-up."
+    },
+    "exclude": [
+      "docs/hub.html",
+      "docs/hub.live.html"
+    ],
+    "extra_links": [],
+    "_doc_extra_links": "Curated links the docs/ scan cannot discover. Each entry needs a label (`label`, or `title`) and a url (`url`, or `href`). A repo-relative url resolves to ../<url> on the local hub and <LIVE_URL_BASE>/<url> on the live hub; absolute http(s) urls pass through.",
+    "scan_extra_roots": [],
+    "classification_overrides": {},
+    "badges": {},
+    "_doc_badges": "A short label after a page's title on the hub, keyed by repo-relative path: {\"docs/documents/brief.html\": \"privileged\"} renders [privileged] in amber; {\"label\": \"public\", \"color\": \"#16a34a\"} sets the colour. Put labels here, never in docs/hub.html by hand: regeneration drops a hand edit."
+  },
+  "routers": {
+    "uses_gmail_router": false,
+    "uses_slack_router": false,
+    "_doc_slack_gateway": "Slack request URLs belong to eukrit/slack-gateway (Rule 16). To be reachable from Slack, register a skill there pointing at an endpoint here; never set a per-project Slack request URL. uses_slack_router is documentation only - nothing consumes it.",
+    "slack_skills": [],
+    "_doc_slack_skills": "Skill ids this project serves, e.g. 'maintenance.log_job'. Declared here so the owning repo is greppable from the skill id; the authoritative registry lives in slack-gateway."
+  },
+  "_doc_ard": "ARD self-description (tier 2 of Session Bootstrap). READ IN PLACE from this file by ~/.claude/scripts/session-bootstrap/emit.py at session start - no network, no cache, so it is correct in a fresh clone immediately. Fill this in when scaffolding: 110 of 111 repos have the slot and not the data. source: repo | bucket_only | alias. `parent` names the owning project_id (REQUIRED for alias). Edges (parent/children/aliases) are NOT set here - only the registry knows them.",
+  "ard": {
+    "source": "repo",
+    "repo": "eukrit/<PROJECT_ID>",
+    "purpose": "<one line: what this project is for>",
+    "capabilities": [],
+    "data_domain": [],
+    "contact": "eukrit@goco.bz"
+  }
+}

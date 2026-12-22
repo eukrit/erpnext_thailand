@@ -1,4 +1,4 @@
-exclude: 'node_modules|.git'
+exclude: '^(node_modules|\.git|scripts|tests|\.claude|plugins|docs|src)/'
 default_stages: [commit]
 fail_fast: false
 

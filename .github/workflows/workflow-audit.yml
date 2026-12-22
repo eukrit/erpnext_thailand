@@ -1,0 +1,71 @@
+name: workflow-audit
+
+# Static audit of the workflows themselves (v7.0.0). The workflows are the
+# highest-value attack surface in a repo: they run with a token, and in Cloud
+# Build with deploy rights. Two tools, both pinned and sha256-verified by
+# scripts/install-security-tool.sh against .github/security-tools.env:
+#
+#   zizmor      security: unpinned `uses:`, template injection (`${{ }}` pasted
+#               into a run: script), pull_request_target misuse, spoofable bot
+#               checks, over-broad permissions, credentials persisted by checkout.
+#               Run ONLINE (GH_TOKEN, read-only) so it can also check that a
+#               pinned SHA really belongs to the action it names (impostor-commit).
+#   actionlint  correctness: expression typos, unknown keys, bad `needs:`, and
+#               shellcheck on every run: block (warnings and errors only).
+#
+# ALWAYS BLOCKING, unlike semgrep/trivy-fs: there is no opt-in marker here. The
+# template ships workflows that pass, and a finding in a workflow a repo adds is
+# exactly what this check is for. A reviewed exception is an inline
+# `# zizmor: ignore[<audit>]` comment with its reason on the same line (see
+# dependabot-auto-merge.yml), never a blanket config.
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/**']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  workflow-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache verified security tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/goco-security-tools
+          key: security-tools-${{ runner.os }}-${{ hashFiles('.github/security-tools.env') }}
+
+      # GH_TOKEN: download through the authenticated API (v7.2.5).
+      - name: Install zizmor + actionlint (pinned, sha256-verified)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOCO_TOOL_CACHE_DIR: /home/runner/.cache/goco-security-tools
+        run: |
+          ./scripts/install-security-tool.sh zizmor
+          ./scripts/install-security-tool.sh actionlint
+
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --min-severity medium --format plain .github/workflows
+
+      - name: actionlint
+        if: always()
+        env:
+          # shellcheck's info/style notes (SC2086 on a deliberately unquoted
+          # argument list, say) are not defects; warnings and errors are.
+          SHELLCHECK_OPTS: --severity=warning
+        run: actionlint -color

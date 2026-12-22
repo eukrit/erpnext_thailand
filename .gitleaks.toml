@@ -1,0 +1,47 @@
+# .gitleaks.toml — claude-template-v6 default: gitleaks' own rules, nothing exempted
+#
+# Read by scripts/gitleaks-scan.sh (working tree, verify.sh §2) and by
+# scripts/gitleaks-history-scan.sh (every commit, verify.sh §3a). It is
+# PROJECT_OWNED in scripts/apply-to-existing.sh: once a repo has its own, an
+# upgrade keeps it. A repo still holding one of the template's EARLIER defaults
+# byte-for-byte gets this one instead, its old copy parked as .pre-upgrade.
+#
+# NO PATH ALLOWLIST, ON PURPOSE (v6.18.0). Until then this file exempted, by
+# path: scripts/*.py, scripts/*.sh, docs/*.html, CLAUDE.md, BUILD_LOG.md,
+# README.md, .claude/agents|prompts/*.md, .github/ISSUE_TEMPLATE/*, .env.public
+# and .env.public.example. A path allowlist exempts every FUTURE secret at that
+# path as well -- and scripts/ is where a project's API-calling code lives.
+# Measured 2026-10-24 on NCORE100, gitleaks 8.30.1, each repo's origin default
+# branch (tracked files only):
+#
+#   - this template: 0 findings with the defaults alone. The globs protected
+#     nothing here; the template's own example patterns trip no default rule.
+#   - 88 of 125 local repos carry the globs, 77 of them as an unmodified
+#     template default. In 84 the globs suppress nothing at all. In the other 4
+#     they suppress 9 findings, every one a false positive: build-log prose, a Stripe
+#     test-key placeholder, `curl -u "${SK}:"`, a public storefront key.
+#   - in history they did harm: one repo's copy of the scripts/*.py glob hides
+#     16 findings -- the same hardcoded API key and user token in 8 scripts,
+#     deleted from the tip ~550 commits ago but still in every clone. A gitleaks
+#     history scan reading this file's old content cannot see them.
+#
+# SILENCING A FALSE POSITIVE, narrowest first:
+#   1. .gitleaksignore -- one fingerprint per finding, as the scan prints it:
+#      <file>:<rule>:<line> for the working tree, <commit>:<file>:<rule>:<line>
+#      for history. Nothing else at that path is exempted, and a secret that is
+#      committed again shows up again (new commit, new fingerprint). For a REAL
+#      secret in history, rotate it first; the fingerprint only acknowledges it.
+#   2. An allowlist that matches the false positive's SHAPE, scoped to one rule:
+#
+#        [[allowlists]]
+#        description = "why this shape is never a secret"
+#        targetRules = ["generic-api-key"]
+#        regexTarget = "line"
+#        regexes = ['''"qty":\s*\{\s*"key":\s*"[a-z_]+"\s*\}''']
+#
+#      (gitleaks refuses a file holding both [allowlist] and [[allowlists]]; pick
+#      one form. scripts/gitleaks-scan.sh handles either.)
+#   3. Never a path glob over files people write.
+
+[extend]
+useDefault = true

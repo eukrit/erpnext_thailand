@@ -1,0 +1,4 @@
+{
+  "_doc": "Accepted semgrep findings. See scripts/security-gate.py. Each entry needs a reason; expired entries are reported as OVERDUE.",
+  "semgrep": []
+}
